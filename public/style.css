@@ -22,3 +22,5 @@ body.locked>aside,body.locked>main,body.locked>dialog,body:not(.locked)>#gate{di
 #gate small{margin-top:12px;text-align:center}.account{width:100%}.foot button{padding:7px 0;width:100%;margin-top:12px}.foot{overflow-wrap:anywhere}.foot .row div{min-width:0}
 #sync{font-weight:400;font-size:12px}.accountRow{margin:18px 0}.team{display:grid;gap:18px}.team .notice{margin:0}.team td button{font-size:13px}.team .head h2{font-size:16px}
 @media(max-width:640px){header .avatar{height:34px;width:34px;padding:3px} header .demo{font-size:10px;padding:4px 7px}#gate{padding:12px}.team{grid-template-columns:minmax(0,1fr)}}
+#recoveryCode{font:600 14px monospace;letter-spacing:.2px;color:#163d2c}#gate .account{padding:13px;margin-top:5px}#gate a{font-size:13px;color:#67786f}
+@media(max-width:480px){#recoveryCode{font-size:clamp(10px,2.7vw,13px);letter-spacing:0;padding-inline:4px}}

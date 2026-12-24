@@ -1,5 +1,4 @@
 const exitLink='<a target="_top" href="/signout-with-chatgpt?return_to=%2F">Sair da conta do ChatGPT</a>'
-const passFields=setup=>`<label>${setup?'Crie sua senha':'Senha do Santana Gestão'}<input name="password" type="password" autocomplete="${setup?'new':'current'}-password" required minlength="12" maxlength="128"></label>${setup?'<small>Use pelo menos 12 caracteres e uma senha exclusiva.</small><label>Repita a senha<input type="password" name="repeat" autocomplete="new-password" required minlength="12" maxlength="128"></label>':''}<div class="err" role="alert"></div><button class="primary wide">${setup?'Salvar senha':'Entrar'}</button>`
 const gate=html=>$('#gate').innerHTML=`<article><div class="row identity"><span class="ico">${ico('Warehouse')}</span>Santana Gestão</div>${html}<small>Ambiente de testes • Use dados fictícios no estoque</small></article>`
 function lock(msg){
  me=null;S=null;staff=[];audit=[];batch=[];seq=-1
@@ -18,15 +17,39 @@ function submitForm(form,fn){
  }catch(e){err.textContent=e.message}finally{btn.disabled=false}
  }
 }
+function passFields(mode){
+ const login=mode==='login'||mode==='legacy', setup=mode==='setup',update=mode==='password',reset=mode==='recover'
+ const user=update?'':`<label>${setup||mode==='legacy'?'Escolha seu login':'Login'}<input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" placeholder="Ex. yan.santana"></label>`
+ const current=update?'<label>Senha atual<input name="current" type="password" required autocomplete="current-password" maxlength="128"></label>':''
+ const recovery=reset?'<label>Código de recuperação<input name="code" required maxlength="100" autocomplete="off" spellcheck="false" placeholder="Cole o código que você guardou"></label>':''
+ return `${user}${current}${recovery}<label>${login?'Senha':setup?'Crie sua senha':'Nova senha'}<input name="password" type="password" autocomplete="${login?'current':'new'}-password" required minlength="9" maxlength="128"></label>${login?'':'<small>Use pelo menos 9 caracteres.</small><label>Repita a senha<input type="password" name="repeat" autocomplete="new-password" required minlength="9" maxlength="128"></label>'}<div class="err" role="alert"></div><button class="primary wide">${setup?'Criar meu acesso':login?'Entrar':reset?'Redefinir senha':'Alterar senha'}</button>`
+}
+function showCode(code,signin){
+ modal.close()
+ me=null;S=null;staff=[];audit=[];seq=-1;batch=[]
+ document.body.classList.add('locked')
+ $('section').innerHTML=$('header').innerHTML=$('aside').innerHTML=modal.innerHTML=''
+ gate(`<h1>Guarde seu código</h1><p>${signin?'Senha atualizada. Entre novamente depois de guardar o novo código.':'Acesso criado. Guarde este código para recuperar a senha.'}</p><div class="notice">Ele aparece apenas agora e vale para uma recuperação. Guarde em um lugar seguro e não compartilhe.</div><label>Código de recuperação<input readonly id="recoveryCode" value="${esc(code.match(/.{4}/g).join('-'))}" onclick="this.select()"></label><button class="border wide" id="copy">Copiar código</button><button class="primary wide" onclick="location.reload()">Já guardei, continuar</button>`)
+ $('#copy').onclick=async()=>{
+ const input=$('#recoveryCode')
+ try{await navigator.clipboard.writeText(input.value);$('#copy').textContent='Copiado'}catch{input.select();$('#copy').textContent='Selecione e copie o código'}
+ }
+}
+function loginScreen(mode){
+ const reset=mode==='recover',setup=mode==='setup',legacy=mode==='legacy'
+ gate(`<h1>${setup?'Crie seu acesso':reset?'Redefinir senha':'Entrar no sistema'}</h1><p>${setup?'Escolha um login pessoal e uma senha para o Santana Gestão.':reset?'Informe seu login e o código salvo ao criar o acesso.':legacy?'Escolha um login e informe sua senha anterior.':'Use seu login e sua senha do Santana Gestão.'}</p><form>${passFields(mode)}</form>${setup||legacy?'':`<button class="account" id="switchMode">${reset?'Voltar para entrar':'Esqueci minha senha'}</button>`}${exitLink}`)
+ if($('#switchMode'))$('#switchMode').onclick=()=>loginScreen(reset?'login':'recover')
+ submitForm($('#gate form'),async({username,password,code})=>{
+ const result=await api(legacy?'login':mode,{username,password,code})
+ if(result.code)return showCode(result.code,reset)
+ await enter()
+ })
+}
 async function start(){
  try{
  const r=await api('begin')
  if(r.logged)return await enter()
- gate(`<h1>${r.setup?'Primeiro acesso':'Entrar no sistema'}</h1><p>${esc(r.email)}</p><form>${passFields(r.setup)}</form>${exitLink}`)
- submitForm($('#gate form'),async({password})=>{
- await api(r.setup?'setup':'login',{password})
- await enter()
- })
+ loginScreen(r.setup?'setup':r.legacy?'legacy':'login')
  }catch(e){lock(e.message)}
 }
 async function enter(){
@@ -38,8 +61,8 @@ async function logout(){
  try{await api('logout');location.replace('/signout-with-chatgpt?return_to=%2F')}catch(e){lock(e.message)}
 }
 function account(){
- popup('Minha conta',`<p>${esc(me.email)} • ${me.role}</p><div class="notice">Ao mudar sua senha, todas as sessões do Santana Gestão serão encerradas.</div><form>${passFields(true)}</form><button class="border wide" onclick="logout()">Sair da conta</button>`)
- submitForm(modal.querySelector('form'),async({password})=>{await api('password',{password});location.reload()})
+ popup('Minha conta',`<p>${esc(me.username)} • ${me.role}</p><div class="notice">Ao mudar sua senha, todas as sessões do Santana Gestão serão encerradas.</div><form>${passFields('password')}</form><button class="border wide" onclick="logout()">Sair da conta</button>`)
+ submitForm(modal.querySelector('form'),async({password,current})=>{const result=await api('password',{password,current});showCode(result.code,true)})
 }
 const roles=['Estoque','Vendedor','Financeiro']
 const options=role=>roles.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')
@@ -51,7 +74,7 @@ function team(){
 function editUser(i){
  const u=staff[i]
  popup(u?'Gerenciar funcionário':'Novo funcionário',`<form>${u?`<p>${esc(u.name)} • ${esc(u.email)}</p>`:field('Nome','name')+field('E-mail do ChatGPT','email',true,'email','maxlength="160"')}<label>Perfil<select name="role">${options(u?.role)}</select></label><div class="err" role="alert"></div><button class="primary wide">${u?'Salvar perfil':'Cadastrar funcionário'}</button></form>
- ${u?`<button class="border wide" id="toggleAccess">${u.active?'Bloquear acesso':'Reativar acesso'}</button><button class="border wide" id="requestReset">Solicitar nova senha</button><p>As alterações encerram todas as sessões dessa pessoa.</p>`:''}`)
+ ${u?`<button class="border wide" id="toggleAccess">${u.active?'Bloquear acesso':'Reativar acesso'}</button><button class="border wide" id="requestReset">Reiniciar login e senha</button><p>As alterações encerram todas as sessões dessa pessoa.</p>`:''}`)
  if(u){
  $('#toggleAccess').onclick=()=>staffAction(u.active?'block':'enable',u)
  $('#requestReset').onclick=()=>staffAction('reset',u)
@@ -59,7 +82,7 @@ function editUser(i){
  submitForm(modal.querySelector('form'),fields=>updateStaff({...fields,task:u?'role':'create',email:u?u.email:fields.email}))
 }
 async function staffAction(task,u){
- if(!confirm(({reset:'Solicitar que a pessoa crie outra senha',block:'Bloquear a conta',enable:'Reativar a conta'})[task]+' de '+u.name+'?'))return
+ if(!confirm(({reset:'Reiniciar o login, a senha e o código de recuperação',block:'Bloquear a conta',enable:'Reativar a conta'})[task]+' de '+u.name+'?'))return
  try{await updateStaff({task,email:u.email,role:u.role})}catch(e){modal.querySelector('.err').textContent=e.message}
 }
 async function updateStaff(fields){
