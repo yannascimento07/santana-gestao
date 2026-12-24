@@ -49,3 +49,7 @@ Testes adicionais simulam transporte sem cookies, bloqueio de armazenamento, per
 ## Identidade visual 0.4
 
 A tela de acesso usa a arte do campo em telas grandes e a arte com leite em telas pequenas. O menu lateral exibe a marca Laticínios Santana. A paleta usa azul-marinho, azul, branco, verde e amarelo. Na estação de pesagem, a captura e a movimentação ficam em uma coluna em telas estreitas. As imagens são os arquivos originais fornecidos para o projeto. Este ajuste preserva a autenticação e o banco da versão anterior.
+
+## Envio automático desta cópia de trabalho
+
+O gancho local `.git/hooks/post-commit` chama `sh scripts/enviar-github.sh` após cada commit. A rotina só envia a branch main ao repositório oficial com a pasta de trabalho limpa e os testes aprovados. Não força a substituição do histórico. O envio precisa de acesso Git de escrita válido e não solicita código interativo. Uma falha mantém os commits locais para a próxima tentativa. O gancho local não é instalado automaticamente em outras cópias.
