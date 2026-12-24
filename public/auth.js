@@ -29,7 +29,11 @@ function showCode(code,signin){
  me=null;S=null;staff=[];audit=[];seq=-1;batch=[]
  document.body.classList.add('locked')
  $('section').innerHTML=$('header').innerHTML=$('aside').innerHTML=modal.innerHTML=''
- gate(`<h1>Guarde seu código</h1><p>${signin?'Senha atualizada. Entre novamente depois de guardar o novo código.':'Acesso criado. Guarde este código para recuperar a senha.'}</p><div class="notice">Ele aparece apenas agora e vale para uma recuperação. Guarde em um lugar seguro e não compartilhe.</div><label>Código de recuperação<input readonly id="recoveryCode" value="${esc(code.match(/.{4}/g).join('-'))}" onclick="this.select()"></label><button class="border wide" id="copy">Copiar código</button><button class="primary wide" onclick="location.reload()">Já guardei, continuar</button>`)
+ gate(`<h1>Guarde seu código</h1><p>${signin?'Senha atualizada. Entre novamente depois de guardar o novo código.':'Acesso criado. Guarde este código para recuperar a senha.'}</p><div class="notice">Ele aparece apenas agora e vale para uma recuperação. Guarde em um lugar seguro e não compartilhe.</div><label>Código de recuperação<input readonly id="recoveryCode" value="${esc(code.match(/.{4}/g).join('-'))}" onclick="this.select()"></label><button class="border wide" id="copy">Copiar código</button><button class="primary wide" id="continueAccess">Já guardei, continuar</button>`)
+ $('#continueAccess').onclick=async()=>{
+  if(signin)return start()
+  try{await enter()}catch{loginScreen('login')}
+ }
  $('#copy').onclick=async()=>{
  const input=$('#recoveryCode')
  try{await navigator.clipboard.writeText(input.value);$('#copy').textContent='Copiado'}catch{input.select();$('#copy').textContent='Selecione e copie o código'}

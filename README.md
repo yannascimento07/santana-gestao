@@ -39,3 +39,9 @@ Abra o mesmo site em dois aparelhos autorizados. Em Nova pesagem, use 120 kg de 
 ## Histórico
 
 0.1 trouxe painel, catálogo, pesagens e histórico local. A versão 0.2 acrescenta o banco central, gestão de acessos e testes de concorrência. A versão 0.3 inclui login pessoal e recuperação por código de uso único. A próxima etapa prevista é o aplicativo instalável no celular.
+
+## Correção de sessão 0.3.1
+
+Antes de entrar, o site testa se o navegador devolve um cookie de verificação. Quando isso funciona, o servidor mantém a sessão em cookie HttpOnly. Se a hospedagem ou o navegador bloquear o cookie, a sessão complementar fica em sessionStorage da aba e, se esse recurso também estiver bloqueado, só na memória da página. Neste último caso, recarregar pede novo login. Em todos os modos, o servidor exige a identidade do ChatGPT, vínculo, perfil ativo, versão e validade da sessão. A credencial da aba é acessível ao JavaScript da própria origem. Não inclua scripts de terceiros nem registre corpos de requisições ou respostas. Use Sair da conta em aparelhos compartilhados.
+
+Testes adicionais simulam transporte sem cookies, bloqueio de armazenamento, perda seletiva do cookie, recarga, saída e revogação após recuperação. Nenhuma mudança nas tabelas ou nas senhas é necessária.

@@ -130,3 +130,62 @@ test('login exclusivo por conta e recuperação bloqueada após suspensão',asyn
  await owner('staff',{task:'block',email,role:'Estoque'})
  await user('recover',{code,password:uuid()},403)
 })
+
+import {runInNewContext} from 'node:vm'
+// Executa o mesmo cliente que a página usa, com um transporte que pode descartar cookies.
+function browserClient(db,mode){
+ const jar=new Map(),storage=new Map()
+ const sessionStorage={
+  getItem:k=>storage.get(k),
+  setItem(k,v){if(mode==='memory')throw Error('bloqueado');storage.set(k,v)},
+  removeItem:k=>storage.delete(k)
+ }
+ const fetch=async(path,options)=>{
+  const headers=new Headers(options.headers)
+  headers.set('cookie',[...jar].map(([k,v])=>k+'='+v).join('; '))
+  const req=new Request('https://example.invalid'+path,{...options,headers})
+  const response=await handle(req,db,{email:admin,userId:admin},admin)
+  const set=response.headers.get('set-cookie')
+  if(set&&(mode==='cookies'||(mode==='probe'&&set.startsWith('__Host-sg-check=')))){
+   const [k,v]=set.split(';')[0].split('=')
+   if(v)jar.set(k,v);else jar.delete(k)
+  }
+  return response
+ }
+ return {storage,reload:()=>runInNewContext(readFileSync('public/storage.js','utf8')+'\n;({api,transaction})',{fetch,sessionStorage,lock:()=>{}})}
+}
+for(const mode of ['cookies','blocked','memory','probe']){
+ test('login e abertura do painel com transporte '+mode,async()=>{
+  const {db}=await init()
+  const browser=browserClient(db,mode)
+  let app=browser.reload()
+  a.equal((await app.api('begin')).logged,false)
+  const login=()=>app.api('login',{username:'owner',password:pwd})
+  await login()
+  if(mode==='probe'){
+   await a.rejects(app.transaction(),/navegador/)
+   await login()
+  }
+  a.ok((await app.transaction()).events)
+  a.equal(browser.storage.size,mode==='cookies'||mode==='memory'?0:1)
+  if(mode!=='memory'){
+   app=browser.reload()
+   a.equal((await app.api('begin')).logged,true)
+   a.ok((await app.transaction()).products)
+  }
+  const saved=[...browser.storage.values()][0]
+  if(saved)await client(db,admin,'outro')('read',{tabSession:saved},403)
+  await app.api('logout')
+  a.equal(browser.storage.size,0)
+  a.equal((await app.api('begin')).logged,false)
+  if(saved)await client(db,admin)('read',{tabSession:saved},401)
+ })
+}
+test('primeiro acesso sem cookies e revogação após recuperação',async()=>{
+ const db=database(),app=browserClient(db,'blocked').reload()
+ await app.api('begin')
+ const {code}=await app.api('setup',{username:'owner',password:pwd})
+ a.ok((await app.transaction()).events)
+ await client(db,admin)('recover',{code,password:uuid()})
+ await a.rejects(app.transaction(),/Sessão encerrada/)
+})
