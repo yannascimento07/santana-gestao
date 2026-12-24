@@ -1,10 +1,12 @@
-const exitLink='<a target="_top" href="/signout-with-chatgpt?return_to=%2F">Sair da conta do ChatGPT</a>'
+const invitation=location.hash.match(/^#convite=([0-9a-f]{64})$/)?.[1]
+if(location.hash.startsWith('#convite='))history.replaceState(null,'',location.pathname)
+
 const gate=html=>$('#gate').innerHTML=`<article class="access"><div class="art"><picture><source media="(max-width:820px)" srcset="/santana-leite.webp"><img src="/santana-campo.webp" alt="Laticínios Santana • Da fazenda para sua mesa"></picture></div><div class="credentials"><div class="row identity"><span aria-hidden="true"></span>Santana Gestão</div>${html}<small>Ambiente de testes • Use dados fictícios no estoque</small></div></article>`
 function lock(msg){
  me=null;S=null;staff=[];audit=[];batch=[];seq=-1
  document.body.classList.add('locked')
  modal.close();modal.innerHTML='';$('section').innerHTML=$('header').innerHTML=$('aside').innerHTML=''
- gate(`<h1>Acesso restrito</h1><p>${esc(msg)}</p><button class="primary wide" onclick="location.reload()">Verificar acesso</button>${exitLink}`)
+ gate(`<h1>Acesso restrito</h1><p>${esc(msg)}</p><button class="primary wide" onclick="location.reload()">Verificar acesso</button>`)
 }
 function submitForm(form,fn){
  form.onsubmit=async e=>{
@@ -41,10 +43,10 @@ function showCode(code,signin){
 }
 function loginScreen(mode){
  const reset=mode==='recover',setup=mode==='setup',legacy=mode==='legacy'
- gate(`<h1>${setup?'Crie seu acesso':reset?'Redefinir senha':'Entrar no sistema'}</h1><p>${setup?'Escolha um login pessoal e uma senha para o Santana Gestão.':reset?'Informe seu login e o código salvo ao criar o acesso.':legacy?'Escolha um login e informe sua senha anterior.':'Use seu login e sua senha do Santana Gestão.'}</p><form>${passFields(mode)}</form>${setup||legacy?'':`<button class="account" id="switchMode">${reset?'Voltar para entrar':'Esqueci minha senha'}</button>`}${exitLink}`)
+ gate(`<h1>${setup?'Crie seu acesso':reset?'Redefinir senha':'Entrar no sistema'}</h1><p>${setup?'Escolha um login pessoal e uma senha para o Santana Gestão.':reset?'Informe seu login e o código salvo ao criar o acesso.':legacy?'Escolha um login e informe sua senha anterior.':'Use seu login e sua senha do Santana Gestão.'}</p><form>${passFields(mode)}</form>${setup||legacy?'':`<button class="account" id="switchMode">${reset?'Voltar para entrar':'Esqueci minha senha'}</button>`}`)
  if($('#switchMode'))$('#switchMode').onclick=()=>loginScreen(reset?'login':'recover')
  submitForm($('#gate form'),async({username,password,code})=>{
- const result=await api(legacy?'login':mode,{username,password,code})
+ const result=await api(legacy?'login':mode,{username,password,code,invite:setup?invitation:undefined})
  if(result.code)return showCode(result.code,reset)
  await enter()
  })
@@ -52,8 +54,14 @@ function loginScreen(mode){
 async function start(){
  try{
  const r=await api('begin')
+ if(invitation){
+  if(r.logged){gate('<h1>Conta já conectada</h1><p>Para ativar outro usuário, saia da conta e abra o convite novamente no aparelho do funcionário.</p><button class="primary wide" onclick="logout()">Sair da conta</button><button class="account" onclick="location.reload()">Voltar ao painel</button>');return}
+  loginScreen('setup')
+  $('#gate form').insertAdjacentHTML('afterend','<button class="account" onclick="location.reload()">Já tenho acesso</button>')
+  return
+ }
  if(r.logged)return await enter()
- loginScreen(r.setup?'setup':r.legacy?'legacy':'login')
+ loginScreen('login')
  }catch(e){lock(e.message)}
 }
 async function enter(){
@@ -62,7 +70,7 @@ async function enter(){
  render();document.body.classList.remove('locked');$('#gate').innerHTML=''
 }
 async function logout(){
- try{await api('logout');location.replace('/signout-with-chatgpt?return_to=%2F')}catch(e){lock(e.message)}
+ try{await api('logout');location.replace('/painel.html')}catch(e){lock(e.message)}
 }
 function account(){
  popup('Minha conta',`<p>${esc(me.username)} • ${me.role}</p><div class="notice">Ao mudar sua senha, todas as sessões do Santana Gestão serão encerradas.</div><form>${passFields('password')}</form><button class="border wide" onclick="logout()">Sair da conta</button>`)
@@ -71,27 +79,39 @@ function account(){
 const roles=['Estoque','Vendedor','Financeiro']
 const options=role=>roles.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')
 function team(){
- return `<div class="team"><div class="notice">Cadastre o e-mail usado no ChatGPT e libere o mesmo endereço como visitante do site privado. No primeiro acesso, a pessoa cria a própria senha. O cadastro aqui não envia convite.</div>${table('Equipe',['Nome','Perfil','Acesso','Gerenciar'],staff.map((u,i)=>[`<b>${esc(u.name)}</b><small>${esc(u.email)}</small>`,u.role,`<span class="tag ${u.active?'in':'out'}">${u.active?(u.ready?'Ativo':'Aguardando senha'):'Bloqueado'}</span>`,u.role==='Administrador'?'Proprietário':`<button class="border" onclick="editUser(${i})">Gerenciar</button>`]))}
+ return `<div class="team"><div class="notice">Cadastre o funcionário, escolha o perfil e copie o convite. Envie o link em particular. Ele vale por 24 horas e só pode ser usado uma vez. A pessoa cria o próprio login e senha.</div>${table('Equipe',['Nome','Perfil','Acesso','Gerenciar'],staff.map((u,i)=>[`<b>${esc(u.name)}</b><small>${esc(u.email)}</small>`,u.role,`<span class="tag ${u.active?'in':'out'}">${u.active?(u.ready?'Ativo':'Aguardando senha'):'Bloqueado'}</span>`,u.role==='Administrador'?'Proprietário':`<button class="border" onclick="editUser(${i})">Gerenciar</button>`]))}
  <article><h2>O que cada perfil pode fazer</h2><p><b>Estoque</b> • Consulta lotes e registra entradas e saídas por venda. Sem acesso ao histórico de custos.</p><p><b>Vendedor</b> • Consulta saldos por lote, sem custos, fornecedores ou histórico. A divisão por veículo virá com as rotas.</p><p><b>Financeiro</b> • Consulta estoque, custos, fornecedores e movimentações. Sem alterações.</p><p><b>Administrador</b> • Gerencia a equipe, o catálogo, as perdas e todas as operações acima.</p></article>
  ${table('Últimos 50 registros de acesso e gestão',['Quando','Responsável','Ação','Conta'],audit.map(a=>[date(a.stamp),esc(a.actor),esc(a.action),esc(a.target)]))}</div>`
 }
 function editUser(i){
  const u=staff[i]
- popup(u?'Gerenciar funcionário':'Novo funcionário',`<form>${u?`<p>${esc(u.name)} • ${esc(u.email)}</p>`:field('Nome','name')+field('E-mail do ChatGPT','email',true,'email','maxlength="160"')}<label>Perfil<select name="role">${options(u?.role)}</select></label><div class="err" role="alert"></div><button class="primary wide">${u?'Salvar perfil':'Cadastrar funcionário'}</button></form>
- ${u?`<button class="border wide" id="toggleAccess">${u.active?'Bloquear acesso':'Reativar acesso'}</button><button class="border wide" id="requestReset">Reiniciar login e senha</button><p>As alterações encerram todas as sessões dessa pessoa.</p>`:''}`)
+ popup(u?'Gerenciar funcionário':'Novo funcionário',`<form>${u?`<p>${esc(u.name)} • ${esc(u.email)}</p>`:field('Nome','name')+field('E-mail do funcionário','email',true,'email','maxlength="160"')}<label>Perfil<select name="role">${options(u?.role)}</select></label><div class="err" role="alert"></div><button class="primary wide">${u?'Salvar perfil':'Cadastrar funcionário'}</button></form>
+ ${u?`<button class="border wide" id="toggleAccess">${u.active?'Bloquear acesso':'Reativar acesso'}</button><button class="border wide" id="requestReset">Gerar novo convite</button><p>As alterações encerram todas as sessões dessa pessoa.</p>`:''}`)
  if(u){
  $('#toggleAccess').onclick=()=>staffAction(u.active?'block':'enable',u)
- $('#requestReset').onclick=()=>staffAction('reset',u)
+ $('#requestReset').hidden=!u.active;$('#requestReset').onclick=()=>staffAction('reset',u)
  }
  submitForm(modal.querySelector('form'),fields=>updateStaff({...fields,task:u?'role':'create',email:u?u.email:fields.email}))
 }
 async function staffAction(task,u){
- if(!confirm(({reset:'Reiniciar o login, a senha e o código de recuperação',block:'Bloquear a conta',enable:'Reativar a conta'})[task]+' de '+u.name+'?'))return
+ if(!confirm(({reset:'Invalidar o acesso anterior e gerar um novo convite para a conta',block:'Bloquear a conta',enable:'Reativar a conta'})[task]+' de '+u.name+'?'))return
  try{await updateStaff({task,email:u.email,role:u.role})}catch(e){modal.querySelector('.err').textContent=e.message}
 }
 async function updateStaff(fields){
- await api('staff',fields)
- modal.close();await refresh();toast('Equipe atualizada')
+ const result=await api('staff',fields)
+ modal.close()
+ if(result.invite){
+  const url=new URL('/painel.html',location.origin)
+  url.hash='convite='+result.invite
+  popup('Convite de acesso',`<p>Destinatário • <b>${esc(fields.email)}</b></p><div class="notice">Envie este link em particular ao funcionário. Quem tiver o link poderá ativar essa conta uma vez até ${date(result.deadline)}. Nenhum e-mail foi enviado.</div><label>Link individual<input type="text" id="inviteLink" readonly onclick="this.select()"></label><button class="primary wide" id="copyInvite">Copiar convite</button><button class="account" onclick="modal.close()">Concluir</button>`)
+  $('#inviteLink').value=url.href
+  $('#copyInvite').onclick=async()=>{
+   try{await navigator.clipboard.writeText(url.href);$('#copyInvite').textContent='Convite copiado'}
+   catch{$('#inviteLink').select();$('#copyInvite').textContent='Copie o link selecionado'}
+  }
+ }
+ await refresh()
+ if(!result.invite)toast('Equipe atualizada')
 }
 let polling=false
 async function sync(){

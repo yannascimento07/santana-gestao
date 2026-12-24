@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {pbkdf2Sync,createHash} from 'node:crypto'
 import a from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync,readdirSync} from 'node:fs'
@@ -6,18 +7,22 @@ import {handle} from './lib/service.mjs'
 import {balance} from './lib/core.mjs'
 const admin='owner@example.invalid',pwd=crypto.randomUUID(),uuid=()=>crypto.randomUUID()
 function database(){
+ // Emula a conta proprietária já existente da versão privada, sem mecanismo de cadastro público.
+
  const db=new DatabaseSync(':memory:')
  for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())db.exec(readFileSync('drizzle/'+file,'utf8'))
+ const salt=uuid(),pass=salt+'.'+pbkdf2Sync(pwd,salt,100000,32,'sha256').toString('hex')
+ db.prepare('INSERT INTO staff(email,uid,name,role,username,password,recovery) VALUES(?,?,?,?,?,?,?)').run(admin,uuid(),'Proprietário','Administrador','owner',pass,createHash('sha256').update(uuid()).digest('hex'))
  return {prepare(q){
  const p=db.prepare(q)
  let args=[]
  return {bind(...values){args=values;return this},first(){return p.get(...args)??null},run(){return {meta:p.run(...args)}},all(){return {results:p.all(...args)}}}
  },batch(list){db.exec('BEGIN');try{const r=list.map(x=>x.run());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}}
 }
-function client(db,email,uid=email){
+function client(db,email){
  let cookie=''
  return async(action,fields={},status=200)=>{
- const r=await handle(new Request('https://example.invalid/api/gestao',{method:'POST',headers:{cookie,'content-type':'application/json','x-santana':'1'},body:JSON.stringify({action,username:email?.split('@')[0],...fields})}),db,email?{email,userId:uid}:null,admin)
+ const r=await handle(new Request('https://example.invalid/api/gestao',{method:'POST',headers:{cookie,'content-type':'application/json','x-santana':'1'},body:JSON.stringify({action,username:email?.split('@')[0],...fields})}),db,admin)
  const v=await r.json()
  a.equal(r.status,status,action+' '+(v.error||''))
  if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0]
@@ -26,20 +31,22 @@ function client(db,email,uid=email){
 }
 async function init(){
  const db=database(),owner=client(db,admin)
- a.ok((await owner('begin')).setup)
- await owner('setup',{password:pwd})
+ a.equal((await owner('begin')).logged,false)
+ await owner('login',{password:pwd})
  return {db,owner,async add(role){
  const email=role.toLowerCase()+'@example.invalid',user=client(db,email)
- await owner('staff',{task:'create',email,role,name:role})
- await user('setup',{password:pwd})
+ const {invite}=await owner('staff',{task:'create',email,role,name:role})
+ await user('setup',{password:pwd,invite})
  return user
  }}
 }
-test('acesso privado, senha pessoal, bloqueio de palpites e saída',async()=>{
+test('acesso individual, senha pessoal, bloqueio de palpites e saída',async()=>{
  const {db,owner}=await init()
- await client(db,null)('begin',{},401)
- await client(db,'x@example.invalid')('begin',{},403)
- await client(db,admin,'another')('begin',{},403)
+ const guest=client(db,null)
+ a.deepEqual(await guest('begin'),{logged:false})
+ for(const action of ['read','write','staff','password'])await guest(action,{email:admin,role:'Administrador'},401)
+ await guest('setup',{username:'owner',password:pwd},403)
+ await guest('login',{username:'inexistente',password:pwd},400)
  await owner('logout');await owner('read',{},401)
  await owner('login',{password:pwd});await owner('password',{current:pwd,password:pwd+'a'})
  await owner('read',{},401)
@@ -56,12 +63,12 @@ test('perfis e revogação em duas sessões, redefinição e auditoria',async()=
  await first('login',{password:pwd})
  await first('write',{command:{}},403)
  await owner('staff',{email,task:'block',role:'Vendedor'})
- await first('read',{},403)
+ await first('read',{},401)
  await owner('staff',{email,task:'enable',role:'Vendedor'})
  await first('read',{},401)
- await owner('staff',{email,task:'reset',role:'Vendedor'})
- a.ok((await first('begin')).setup)
- await first('setup',{password:pwd+'1'})
+ const replacement=await owner('staff',{email,task:'reset',role:'Vendedor'})
+ a.equal((await first('begin')).logged,false)
+ await first('setup',{password:pwd+'1',invite:replacement.invite})
  a.ok((await owner('read')).audit.some(x=>x.action==='Bloqueou'))
 })
 test('estoque compartilhado, dados filtrados, duplicidade e concorrência',async()=>{
@@ -88,11 +95,13 @@ test('estoque compartilhado, dados filtrados, duplicidade e concorrência',async
  await op('write',{command:out()},409)
 })
 test('login próprio, senha de nove caracteres e recuperação de uso único',async()=>{
- const db=database(),owner=client(db,admin),another=client(db,admin)
+ const {db,owner:boss}=await init()
+ const email='example@example.invalid',owner=client(db,email),another=client(db,email)
+ const {invite}=await boss('staff',{task:'create',email,name:'Teste',role:'Estoque'})
  await owner('begin')
  const username='Meu.Login',password=uuid().slice(0,9)
- await owner('setup',{username,password:password.slice(0,8)},400)
- const {code}=await owner('setup',{username,password})
+ await owner('setup',{invite,username,password:password.slice(0,8)},400)
+ const {code}=await owner('setup',{invite,username,password})
  a.equal(code.length,32)
  a.equal((await owner('read')).me.username,'meu.login')
  await another('login',{username:'outra',password},400)
@@ -109,26 +118,31 @@ test('login próprio, senha de nove caracteres e recuperação de uso único',as
  a.ok(!JSON.stringify(data).includes(result.code))
  a.ok(!JSON.stringify(data).includes(pwd))
 })
-test('reinício exclusivo do proprietário da versão 0.2 preserva cadastros e impede reutilizar sessão',async()=>{
- const {db,owner,add}=await init()
- const op=await add('Estoque')
- await owner('write',{command:{id:uuid(),kind:'suppliers',name:'Teste',city:'Exemplo',phone:''}})
- db.prepare('UPDATE staff SET username=NULL,recovery=NULL WHERE email=?').bind(admin).run()
- await owner('read',{},401)
- a.equal((await owner('begin')).setup,true)
- await owner('setup',{username:'novo',password:uuid()})
- a.equal((await owner('begin')).setup,false)
- a.equal((await op('read')).data.suppliers.length,1)
- await owner('setup',{username:'outro',password:pwd},409)
- await owner('login',{username:'novo',password:pwd},400)
+test('convites exclusivos, temporários e de uso único, sem criação de proprietário',async()=>{
+ const {owner,db}=await init(),email='teste@example.invalid',user=client(db,email)
+ const fields={task:'create',email,role:'Estoque',name:'Teste'}
+ await owner('staff',{...fields,role:'Administrador'},403)
+ const original=await owner('staff',fields)
+ const setup=invite=>({password:pwd,invite})
+ db.prepare('UPDATE staff SET invite_expires=0 WHERE email=?').bind(email).run()
+ await user('setup',setup(original.invite),403)
+ const fresh=await owner('staff',{...fields,task:'reset'})
+ await user('setup',setup(original.invite),403)
+ await user('setup',setup(fresh.invite))
+ await user('setup',setup(fresh.invite),403)
+ a.equal((await user('read')).me.role,'Estoque')
+ a.equal(JSON.stringify(await owner('read')).includes(fresh.invite),false)
+ await owner('staff',{...fields,task:'reset'})
+ await user('read',{},401)
+ await user('login',{password:pwd},400)
 })
 test('login exclusivo por conta e recuperação bloqueada após suspensão',async()=>{
  const {db,owner}=await init(),email='novo@example.invalid',user=client(db,email)
- await owner('staff',{task:'create',email,role:'Estoque',name:'Teste'})
- await user('setup',{username:'OWNER',password:pwd},409)
- const {code}=await user('setup',{password:pwd})
+ const {invite}=await owner('staff',{task:'create',email,role:'Estoque',name:'Teste'})
+ await user('setup',{username:'OWNER',password:pwd,invite},409)
+ const {code}=await user('setup',{password:pwd,invite})
  await owner('staff',{task:'block',email,role:'Estoque'})
- await user('recover',{code,password:uuid()},403)
+ await user('recover',{code,password:uuid()},400)
 })
 
 import {runInNewContext} from 'node:vm'
@@ -144,7 +158,7 @@ function browserClient(db,mode){
   const headers=new Headers(options.headers)
   headers.set('cookie',[...jar].map(([k,v])=>k+'='+v).join('; '))
   const req=new Request('https://example.invalid'+path,{...options,headers})
-  const response=await handle(req,db,{email:admin,userId:admin},admin)
+  const response=await handle(req,db,admin)
   const set=response.headers.get('set-cookie')
   if(set&&(mode==='cookies'||(mode==='probe'&&set.startsWith('__Host-sg-check=')))){
    const [k,v]=set.split(';')[0].split('=')
@@ -167,25 +181,46 @@ for(const mode of ['cookies','blocked','memory','probe']){
    await login()
   }
   a.ok((await app.transaction()).events)
-  a.equal(browser.storage.size,mode==='cookies'||mode==='memory'?0:1)
-  if(mode!=='memory'){
+  a.equal(browser.storage.size,0)
+  if(mode==='cookies'){
    app=browser.reload()
    a.equal((await app.api('begin')).logged,true)
    a.ok((await app.transaction()).products)
   }
-  const saved=[...browser.storage.values()][0]
-  if(saved)await client(db,admin,'outro')('read',{tabSession:saved},403)
+  if(mode!=='cookies')a.equal((await browser.reload().api('begin')).logged,false)
   await app.api('logout')
   a.equal(browser.storage.size,0)
   a.equal((await app.api('begin')).logged,false)
-  if(saved)await client(db,admin)('read',{tabSession:saved},401)
+
  })
 }
 test('primeiro acesso sem cookies e revogação após recuperação',async()=>{
- const db=database(),app=browserClient(db,'blocked').reload()
+ const {db,owner}=await init(),app=browserClient(db,'blocked').reload()
+ const {invite}=await owner('staff',{task:'create',email:'op@example.invalid',role:'Estoque',name:'Teste'})
  await app.api('begin')
- const {code}=await app.api('setup',{username:'owner',password:pwd})
+ const {code}=await app.api('setup',{username:'teste',password:pwd,invite})
  a.ok((await app.transaction()).events)
- await client(db,admin)('recover',{code,password:uuid()})
+ await client(db,admin)('recover',{username:'teste',code,password:uuid()})
  await a.rejects(app.transaction(),/Sessão encerrada/)
+})
+test('duas ativações simultâneas só criam uma sessão e o perfil é o autorizado',async()=>{
+ const {db,owner}=await init()
+ const email='ativacao@example.invalid'
+ const {invite}=await owner('staff',{task:'create',name:'Teste',role:'Vendedor',email})
+ const accounts=[client(db,email),client(db,email)]
+ const results=await Promise.allSettled(accounts.map((request,i)=>request('setup',{invite,username:'teste'+i,password:uuid(),role:'Administrador'})))
+ a.equal(results.filter(r=>r.status==='fulfilled').length,1)
+ a.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE email=?').bind(email).first().n,1)
+ const winner=accounts[results.findIndex(r=>r.status==='fulfilled')]
+ a.equal((await winner('read')).me.role,'Vendedor')
+ await winner('staff',{task:'create'},403)
+})
+test('sessões antigas, ausentes e expiradas não liberam os dados',async()=>{
+ const {db,owner}=await init()
+ const token=uuid().replaceAll('-','').repeat(2)
+ db.prepare('INSERT INTO sessions(token,email,version,expires) VALUES(?,?,0,?)').bind(createHash('sha256').update(token).digest('hex'),admin,Date.now()+10000).run()
+ await client(db,null)('read',{tabSession:token},401)
+ db.prepare('UPDATE sessions SET expires=0').run()
+ await owner('read',{},401)
+ await owner('staff',{task:'create'},401)
 })

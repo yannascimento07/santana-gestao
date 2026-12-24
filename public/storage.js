@@ -2,16 +2,9 @@ let me,staff=[],audit=[],seq=-1
 const admin=()=>me.role==='Administrador'
 const canWeigh=()=>admin()||me.role==='Estoque'
 const allowed=i=>admin()||({Estoque:[1,2,3,4,5],Financeiro:[0,2,3,4,5],Vendedor:[2]}[me.role]||[]).includes(i)
-const tabKey='santana.access.v4'
+// Quando os cookies estão bloqueados, o acesso dura apenas nesta página.
 let tabSession='',cookieFailed=false
-try{tabSession=sessionStorage.getItem(tabKey)||''}catch{}
-function rememberTab(value=''){
- tabSession=value
- try{
-  if(value)sessionStorage.setItem(tabKey,value)
-  else sessionStorage.removeItem(tabKey)
- }catch{} // Se o armazenamento estiver bloqueado, a sessão fica só na memória.
-}
+function rememberTab(value=''){tabSession=value}
 async function api(action,fields={}){
  const credentials=action==='login'||action==='setup'
  const payload={...fields,action}

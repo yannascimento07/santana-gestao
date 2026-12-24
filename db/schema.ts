@@ -1,6 +1,7 @@
 import {sqliteTable,text,integer} from 'drizzle-orm/sqlite-core'
 export const staff=sqliteTable('staff',{
  username:text().unique(), recovery:text(),
+ invite:text().unique(),invite_expires:integer(),
  email:text().primaryKey(), uid:text().unique(),name:text().notNull(),role:text().notNull(),
  active:integer().notNull().default(1), password:text(),version:integer().notNull().default(0),
  attempts:integer().notNull().default(0),until:integer().notNull().default(0)
