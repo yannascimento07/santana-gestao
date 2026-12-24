@@ -1,5 +1,5 @@
 const exitLink='<a target="_top" href="/signout-with-chatgpt?return_to=%2F">Sair da conta do ChatGPT</a>'
-const gate=html=>$('#gate').innerHTML=`<article><div class="row identity"><span class="ico">${ico('Warehouse')}</span>Santana Gestão</div>${html}<small>Ambiente de testes • Use dados fictícios no estoque</small></article>`
+const gate=html=>$('#gate').innerHTML=`<article class="access"><div class="art"><picture><source media="(max-width:820px)" srcset="/santana-leite.webp"><img src="/santana-campo.webp" alt="Laticínios Santana • Da fazenda para sua mesa"></picture></div><div class="credentials"><div class="row identity"><span aria-hidden="true"></span>Santana Gestão</div>${html}<small>Ambiente de testes • Use dados fictícios no estoque</small></div></article>`
 function lock(msg){
  me=null;S=null;staff=[];audit=[];batch=[];seq=-1
  document.body.classList.add('locked')

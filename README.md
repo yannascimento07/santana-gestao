@@ -45,3 +45,7 @@ Abra o mesmo site em dois aparelhos autorizados. Em Nova pesagem, use 120 kg de 
 Antes de entrar, o site testa se o navegador devolve um cookie de verificação. Quando isso funciona, o servidor mantém a sessão em cookie HttpOnly. Se a hospedagem ou o navegador bloquear o cookie, a sessão complementar fica em sessionStorage da aba e, se esse recurso também estiver bloqueado, só na memória da página. Neste último caso, recarregar pede novo login. Em todos os modos, o servidor exige a identidade do ChatGPT, vínculo, perfil ativo, versão e validade da sessão. A credencial da aba é acessível ao JavaScript da própria origem. Não inclua scripts de terceiros nem registre corpos de requisições ou respostas. Use Sair da conta em aparelhos compartilhados.
 
 Testes adicionais simulam transporte sem cookies, bloqueio de armazenamento, perda seletiva do cookie, recarga, saída e revogação após recuperação. Nenhuma mudança nas tabelas ou nas senhas é necessária.
+
+## Identidade visual 0.4
+
+A tela de acesso usa a arte do campo em telas grandes e a arte com leite em telas pequenas. O menu lateral exibe a marca Laticínios Santana. A paleta usa azul-marinho, azul, branco, verde e amarelo. Na estação de pesagem, a captura e a movimentação ficam em uma coluna em telas estreitas. As imagens são os arquivos originais fornecidos para o projeto. Este ajuste preserva a autenticação e o banco da versão anterior.
