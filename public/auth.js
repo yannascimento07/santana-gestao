@@ -77,10 +77,10 @@ function account(){
  submitForm(modal.querySelector('form'),async({password,current})=>{const result=await api('password',{password,current});showCode(result.code,true)})
 }
 const roles=['Estoque','Vendedor','Financeiro']
-const options=role=>roles.map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')
+const options=role=>(me.primary?[...roles,'Administrador']:roles).map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')
 function team(){
- return `<div class="team"><div class="notice">Cadastre o funcionário, escolha o perfil e copie o convite. Envie o link em particular. Ele vale por 24 horas e só pode ser usado uma vez. A pessoa cria o próprio login e senha.</div>${table('Equipe',['Nome','Perfil','Acesso','Gerenciar'],staff.map((u,i)=>[`<b>${esc(u.name)}</b><small>${esc(u.email)}</small>`,u.role,`<span class="tag ${u.active?'in':'out'}">${u.active?(u.ready?'Ativo':'Aguardando senha'):'Bloqueado'}</span>`,u.role==='Administrador'?'Proprietário':`<button class="border" onclick="editUser(${i})">Gerenciar</button>`]))}
- <article><h2>O que cada perfil pode fazer</h2><p><b>Estoque</b> • Consulta lotes e registra entradas e saídas por venda. Sem acesso ao histórico de custos.</p><p><b>Vendedor</b> • Consulta saldos por lote, sem custos, fornecedores ou histórico. A divisão por veículo virá com as rotas.</p><p><b>Financeiro</b> • Consulta estoque, custos, fornecedores e movimentações. Sem alterações.</p><p><b>Administrador</b> • Gerencia a equipe, o catálogo, as perdas e todas as operações acima.</p></article>
+ return `<div class="team"><div class="notice">Cadastre o funcionário, escolha o perfil e copie o convite. Envie o link em particular. Ele vale por 24 horas e só pode ser usado uma vez. A pessoa cria o próprio login e senha.</div>${table('Equipe',['Nome','Perfil','Acesso','Gerenciar'],staff.map((u,i)=>[`<b>${esc(u.name)}</b><small>${esc(u.email)}</small>`,u.role,`<span class="tag ${u.active?'in':'out'}">${u.active?(u.ready?'Ativo':'Aguardando senha'):'Bloqueado'}</span>`,u.owner?'Proprietário':u.role==='Administrador'&&!me.primary?'Administrador':`<button class="border" onclick="editUser(${i})">Gerenciar</button>`]))}
+ <article><h2>O que cada perfil pode fazer</h2><p><b>Estoque</b> • Consulta lotes e registra entradas e saídas sem acesso aos custos.</p><p><b>Vendedor</b> • Consulta saldos por lote, sem custos, fornecedores ou histórico. A divisão por veículo virá com as rotas.</p><p><b>Financeiro</b> • Consulta estoque, fornecedores e movimentações. Sem alterações.</p><p><b>Administrador</b> • Gerencia a equipe, o catálogo, os custos e as movimentações. Só o proprietário pode conceder esse perfil.</p></article>
  ${table('Últimos 50 registros de acesso e gestão',['Quando','Responsável','Ação','Conta'],audit.map(a=>[date(a.stamp),esc(a.actor),esc(a.action),esc(a.target)]))}</div>`
 }
 function editUser(i){
@@ -98,6 +98,10 @@ async function staffAction(task,u){
  try{await updateStaff({task,email:u.email,role:u.role})}catch(e){modal.querySelector('.err').textContent=e.message}
 }
 async function updateStaff(fields){
+ if(fields.role==='Administrador'&&['create','role'].includes(fields.task)){
+  if(!confirm('Conceder a '+fields.email+' acesso aos custos, ao estoque e à gestão de funcionários?'))return
+  fields.confirmAdmin=true
+ }
  const result=await api('staff',fields)
  modal.close()
  if(result.invite){
@@ -125,7 +129,7 @@ async function sync(){
  if(prev!==seq||old!==JSON.stringify(staff)||(page===6&&lastLog!==audit[0]?.seq)){
  const filters=[...document.querySelectorAll('input[type=search]')].map(x=>x.value)
  S=newData
- if(page===1&&$('#gross')){updateScale();toast('Estoque atualizado. Confira o lote selecionado.')}
+ if(page===1&&$('#gross')){updateScale();toast('Estoque atualizado.')}
  else {
  render()
  document.querySelectorAll('input[type=search]').forEach((x,i)=>{if(filters[i]){x.value=filters[i];filterRows(x)}})

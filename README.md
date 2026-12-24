@@ -1,4 +1,4 @@
-# Santana Gestão 0.5 • Acesso por convite
+# Santana Gestão 0.7 • Pesagem simplificada
 
 Sistema de teste para uma distribuidora de laticínios. A página de entrada é pública. As consultas e alterações de dados exigem login e senha do Santana Gestão. Não é preciso ter conta ChatGPT. Use dados fictícios no estoque durante os testes.
 
@@ -12,10 +12,10 @@ Sistema de teste para uma distribuidora de laticínios. A página de entrada é 
 
 | Perfil | Acesso |
 | --- | --- |
-| Administrador | Proprietário, catálogo, fornecedores, equipe, auditoria e movimentações |
-| Estoque | Consulta operacional, entrada com custo informado e saída por venda. Sem consulta de custos, preços ou telefone |
+| Administrador | Custos, catálogo, fornecedores, equipe, auditoria e movimentações |
+| Estoque | Consulta operacional, entradas e saídas. Sem consulta de custos, preços ou telefone |
 | Vendedor | Consulta saldos por lote sem origem, custos ou histórico. A separação por veículo permanece pendente |
-| Financeiro | Consulta painel, custos, catálogo e movimentações, sem edição |
+| Financeiro | Consulta painel, catálogo e movimentações, sem edição |
 
 Em **Esqueci minha senha**, use o login e o código de recuperação. Guarde o novo código. O anterior perde a validade. Sem senha e sem código, solicite outro convite ao administrador. Para o proprietário, a recuperação sem código requer assistência.
 
@@ -32,3 +32,11 @@ O projeto hospedado usa Cloudflare D1. Para compilar uma cópia, configure local
 ## Histórico
 
 As versões 0.1 a 0.4 trouxeram estoque, pesagem virtual e manual, banco central, controle de perfis, recuperação e identidade visual. A versão 0.5 substitui a exigência de conta ChatGPT pelo acesso individual do sistema e convites de uso único. Aplicativo instalável, operação offline, integração física e financeiro completo permanecem pendentes.
+
+## Pesagem simplificada
+
+Digite o peso bruto em kg. A tara é sempre zero. Use múltiplos de 100 g até 300 kg por pesagem. Para juntar várias leituras, clique em **Somar outra pesagem** entre elas. O último peso digitado já entra na confirmação.
+
+Escolha **Entrada** ou **Saída**, o produto e o fornecedor. Na saída, o sistema desconta dos lotes dessa combinação por validade mais próxima e depois por ordem de entrada. Lotes sem validade ficam por último. Consulte a divisão em **Movimentações → Detalhes**.
+
+Apenas administradores consultam e informam custos. Quando o perfil Estoque registra uma entrada, o administrador completa o valor em **Estoque → Informar custo**. O painel indica a pendência enquanto houver saldo sem custo. Só o proprietário pode convidar outro administrador ou mudar o acesso dele.

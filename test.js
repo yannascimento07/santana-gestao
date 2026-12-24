@@ -10,7 +10,7 @@ test('120 - 80, persistência serializada e saldo insuficiente',()=>{
  a.throws(()=>change(s,exit(c.l,41000)),/Saldo/);a.equal(s.events.filter(e=>e.l===c.l).length,2)
 })
 test('tara, acumulação e manual',()=>{
- let s=seed(),c=entry(...[weight(11000,1000),weight(5000)].map(r=>({...r,mode:'Manual'})))
+ let s=seed(),c=entry(...[weight(10000),weight(5000)].map(r=>({...r,mode:'Manual'})))
  change(s,c);a.equal(balance(s,c.l),15000)
 })
 test('identificadores e capturas repetidas',()=>{
@@ -20,7 +20,9 @@ test('identificadores e capturas repetidas',()=>{
 })
 test('limites, divisão e estados',()=>{
  for(let i=20;i<=3000;i++)a.equal(grams(i/10),i*100)
- for(let g of [0,1900,2001,300100,grams(3.11)])a.throws(()=>capture([],weight(g)))
+ a.throws(()=>capture([],weight(11000,1000)),/tara/)
+ for(let g of [100,1900])capture([],weight(g))
+ for(let g of [0,2001,300100,grams(3.11)])a.throws(()=>capture([],weight(g)))
  for(let status of ['Instável','Sobrecarga','Desconectada','Falha de comunicação'])a.throws(()=>capture([],{...weight(2000),status}))
 })
 test('dois fornecedores e lotes distintos',()=>{

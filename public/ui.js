@@ -13,7 +13,8 @@ async function refresh(){S=await transaction();render()}
 function go(n){
  if(!allowed(n))return
  $('aside').classList.remove('open')
- if(page===1&&batch.length&&!confirm('Descartar as pesagens ainda não registradas?'))return
+ if(page===1&&saving)return
+ if(page===1&&(batch.length||$('#gross')?.value)&&!confirm('Descartar as pesagens ainda não registradas?'))return
  batch=[];page=n;render();window.scrollTo(0,0)
 }
 function render(){
@@ -32,8 +33,8 @@ function dashboard(){
  const now=Date.now(),days=Array.from({length:7},(_,i)=>now-(6-i)*86400000)
  const data=days.map(t=>[1,-1].map(d=>sum(S.events,e=>day(e.time)===day(t)&&e.sign===d?e.g:0)))
  const max=Math.max(1,Math.ceil(Math.max(...data.flat())/200000))*200000
- const stock=balance(S),active=S.lots.filter(l=>balance(S,l.id)),total=sum(active,l=>Math.round(l.cost*balance(S,l.id)/1000))
- const metrics=[['Estoque total','Boxes',stock,money(total)+' em estoque'],['Entradas hoje','ArrowDownLeft',data[6][0],'Recebido na câmara'],['Saídas hoje','ArrowUpRight',data[6][1],'Retirado da câmara'],['Lotes ativos','Layers',null,new Set(active.map(x=>x.p)).size+' produtos em estoque']]
+ const stock=balance(S),active=S.lots.filter(l=>balance(S,l.id)),pending=active.filter(l=>l.cost==null).length,total=admin()&&!pending&&sum(active,l=>Math.round(l.cost*balance(S,l.id)/1000))
+ const metrics=[['Estoque total','Boxes',stock,!admin()?'Saldo na câmara fria':pending?'Lotes com custo pendente · '+pending:money(total)+' em estoque'],['Entradas hoje','ArrowDownLeft',data[6][0],'Recebido na câmara'],['Saídas hoje','ArrowUpRight',data[6][1],'Retirado da câmara'],['Lotes ativos','Layers',null,new Set(active.map(x=>x.p)).size+' produtos em estoque']]
  let groups=S.products.map(p=>[name(p),sum(active,l=>l.p===p.id?balance(S,l.id):0)]).filter(a=>a[1]).sort((a,b)=>b[1]-a[1])
  if(groups.length>5)groups.push(['Outros',sum(groups.splice(4),a=>a[1])])
  let colors=['#164ada','#08a24d','#64bdf9','#ffc931','#081467'],n=0
@@ -51,17 +52,17 @@ function historyTable(short=false){
  let events=S.events.slice().reverse()
  return table(short?'Últimas movimentações':'Histórico completo',['Data e hora','Tipo','Produto','Lote','Fornecedor','Peso',...(short?[]:['Origem do peso','Finalidade','Registro'])],events.slice(0,short?5:events.length).map(e=>{
  let l=lot(e),plus=e.sign>0
- return [date(e.time),`<span class="tag ${plus?'in':'out'}">${ico(plus?'ArrowDownLeft':'ArrowUpRight')}${plus?'Entrada':'Saída'}</span>`,name(product(l)),l.id,esc(supplier(l).name),`<b class="${plus?'positive':'negative'}">${plus?'+':'−'}${kg(e.g)}</b>`,...(short?[]:[e.batch[0].mode,esc(e.reason),`<button class="link" onclick="detail('${e.id}')">Detalhes</button>`])]
+ return [date(e.time),`<span class="tag ${plus?'in':'out'}">${ico(plus?'ArrowDownLeft':'ArrowUpRight')}${plus?'Entrada':'Saída'}</span>`,name(product(l)),e.allocations?.length>1?e.allocations.length+' lotes':l.id,esc(supplier(l).name),`<b class="${plus?'positive':'negative'}">${plus?'+':'−'}${kg(e.g)}</b>`,...(short?[]:[e.batch[0].mode,esc(e.reason),`<button class="link" onclick="detail('${e.id}')">Detalhes</button>`])]
  }),short)
 }
 function popup(title,html){modal.innerHTML=`<div class="line"><h2>${title}</h2><button aria-label="Fechar" onclick="modal.close()">${ico('X')}</button></div>${html}`;modal.showModal()}
 function detail(key){
  let e=S.events.find(x=>x.id===key),l=lot(e)
- popup(l.id+' • '+name(product(l)),`<p>${esc(supplier(l).name)} • ${date(e.time)}</p><div class="notice">${e.sign>0?'Entrada':'Saída'} • ${esc(e.reason)} • ${kg(e.g)}<br>${esc(e.operator)} • ${e.place}<br>${esc(e.note)}</div>${e.batch.map(r=>`<div class="entry">${r.mode} • ${date(r.time)}<br>Bruto ${kg(r.gross)} • Tara ${kg(r.tare)} • Líquido ${kg(r.g)}</div>`).join('')}<p>${e.id}</p>`)
+ popup((e.allocations?.length>1?'Saída de vários lotes':l.id)+' • '+name(product(l)),`<p>${esc(supplier(l).name)} • ${date(e.time)}</p><div class="notice">${e.sign>0?'Entrada':'Saída'} • ${esc(e.reason)} • ${kg(e.g)}<br>${esc(e.operator)} • ${e.place}<br>${esc(e.note)}</div>${(e.allocations||[]).map(a=>`<p>${a.l} · ${kg(a.g)}</p>`).join('')}${e.batch.map(r=>`<div class="entry">${r.mode} • ${date(r.time)}<br>Bruto ${kg(r.gross)} • Tara ${kg(r.tare)} • Líquido ${kg(r.g)}</div>`).join('')}<p>${e.id}</p>`)
 }
 function sortedLots(){return S.lots.slice().sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||a.date-b.date)}
 function catalog(){
- if(page===2)return table('Lotes • '+kg(balance(S)),['Lote','Produto','Fornecedor','Saldo','Custo/kg','Entrada','Validade'],sortedLots().map(l=>[l.id,name(product(l)),esc(supplier(l).name),'<b>'+kg(balance(S,l.id))+'</b>',l.cost==null?"Restrito":money(l.cost),date(l.date,{dateStyle:'short'}),l.expiry?l.expiry.split('-').reverse().join('/'):'Não informada']))
+ if(page===2)return table('Lotes • '+kg(balance(S)),['Lote','Produto','Fornecedor','Saldo',...(admin()?['Custo/kg']:[]),'Entrada','Validade'],sortedLots().map(l=>[l.id,name(product(l)),esc(supplier(l).name),'<b>'+kg(balance(S,l.id))+'</b>',...(admin()?[l.cost==null?`<button class="link" onclick="setCost('${l.id}')">Informar custo</button>`:money(l.cost)]:[]),date(l.date,{dateStyle:'short'}),l.expiry?l.expiry.split('-').reverse().join('/'):'Não informada']))
  if(page===4)return table('Catálogo',['Produto','Categoria','Preço/kg','Estoque mínimo','Saldo'],S.products.map(p=>{
  let g=sum(S.lots,l=>l.p===p.id?balance(S,l.id):0)
  return [name(p),esc(p.category),p.price?money(p.price):'—',kg(p.min),kg(g)+(g<p.min?' • Abaixo do mínimo':'')]
@@ -80,5 +81,18 @@ function register(){
  S=await transaction({...o,id:id(),kind:isP?'products':'suppliers'})
  modal.close();render();toast('Cadastro salvo')
  }catch(e){alert(e.message)}
+ }
+}
+function setCost(l){
+ if(!admin())return
+ popup('Informar custo · '+l,`<form>${field('Custo (R$/kg)','cost',true,'number','min="0" max="100000" step=".01" inputmode="decimal"')}<p role="alert"></p><button class="primary wide">Salvar custo</button></form>`)
+ modal.querySelector('form').onsubmit=async ev=>{
+  ev.preventDefault()
+  const form=ev.currentTarget
+  form.querySelector('button').disabled=true
+  try{
+   S=await transaction({kind:'costs',id:id(),l,cost:Math.round(form.elements.cost.valueAsNumber*100)})
+   modal.close();render();toast('Custo registrado.')
+  }catch(e){form.querySelector('p').textContent=e.message;form.querySelector('button').disabled=false}
  }
 }

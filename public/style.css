@@ -95,3 +95,13 @@ aside .on{background:linear-gradient(110deg,#1544cd,#105bf5);box-shadow:inset 3p
  section>.pair>article>.line{flex-wrap:wrap}
 }
 @media(max-width:420px){.cards article:first-child:after{bottom:-69px;right:-45px}}
+
+.station h2{margin-bottom:18px}
+.station label{display:block;margin:16px 0}
+.station .screen strong{margin:20px 0 4px}
+.station .directions{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:#eef3fc;border-radius:12px;gap:4px}
+.directions button{justify-content:center;color:#40577b;padding:11px 4px}
+.directions button[aria-pressed=true]{background:#123cc4;color:white;border-radius:9px}
+.station #warn:empty{display:none}
+.station #save{margin-top:12px}
+.station #capture{padding:4px 0}

@@ -81,11 +81,19 @@ test('estoque compartilhado, dados filtrados, duplicidade e concorrência',async
  const weight=gross=>[{gross,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]
  const cmd={id:uuid(),sign:1,reason:'Compra',p,f,batch:weight(120000),cost:2500,note:'',operator:'Falso'}
  await fin('write',{command:cmd},403)
+ await op('write',{command:cmd},403)
+ delete cmd.cost
  await op('write',{command:cmd});await op('write',{command:cmd},409)
  const st=await owner('read'),l=st.data.lots[0].id
  a.equal(st.data.events[0].operator,'Estoque')
  a.equal((await op('read')).data.lots[0].cost,undefined)
- a.equal((await fin('read')).data.lots[0].cost,2500)
+ a.equal(st.data.lots[0].cost,null)
+ const cost={kind:'costs',id:uuid(),l,cost:2500}
+ await op('write',{command:cost},403)
+ await owner('write',{command:cost})
+ await owner('write',{command:{...cost,id:uuid()}},409)
+ a.equal((await owner('read')).data.lots[0].cost,2500)
+ a.equal((await fin('read')).data.lots[0].cost,undefined)
  a.equal((await seller('read')).data.suppliers[0].name,'—')
  const out=()=>({id:uuid(),sign:-1,l,reason:'Venda',batch:weight(80000),note:''})
  await op('write',{command:{...out(),reason:'Avaria'}},403)
@@ -223,4 +231,29 @@ test('sessões antigas, ausentes e expiradas não liberam os dados',async()=>{
  db.prepare('UPDATE sessions SET expires=0').run()
  await owner('read',{},401)
  await owner('staff',{task:'create'},401)
+})
+test('segundo administrador, custos e saída automática em dois lotes',async()=>{
+ const {db,owner,add}=await init(),email='segundo@example.invalid',second=client(db,email)
+ const request={task:'create',email,role:'Administrador',name:'Segundo',confirmAdmin:true}
+ const {invite}=await owner('staff',request)
+ await second('setup',{invite,password:pwd})
+ a.equal((await second('read')).me.primary,false)
+ await second('staff',{...request,email:'terceiro@example.invalid'},403)
+ await second('staff',{...request,email:admin,task:'block'},400)
+ const op=await add('Estoque'),p=uuid(),f=uuid()
+ await second('write',{command:{id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:0}})
+ await second('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'}})
+ const move=(sign,gross)=>({id:uuid(),sign,p,f,batch:[{gross,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]})
+ for(let i=0;i<2;i++)await second('write',{command:{...move(1,500),cost:3000}})
+ a.equal((await owner('read')).data.lots[0].cost,3000)
+ a.equal((await op('read')).data.events[0].cost,undefined)
+ const command=move(-1,900)
+ await op('write',{command})
+ await op('write',{command},409)
+ const s=(await second('read')).data
+ a.deepEqual(s.events.at(-1).allocations.map(x=>x.g),[500,400])
+ a.equal(balance(s,s.lots[1].id),100)
+ await op('write',{command:move(-1,200)},409)
+ await owner('staff',{...request,task:'block'})
+ await second('read',{},401)
 })
