@@ -1,35 +1,35 @@
-# Santana Gestão
+# Santana Gestão 0.2
 
-Aplicação em português brasileiro para testar o controle de estoque de uma distribuidora de laticínios. A versão 0.1 inclui um painel, cadastros de produtos e fornecedores, uma estação de pesagem virtual e manual, saldos por lote e histórico de movimentações.
+Sistema de testes para uma distribuidora de laticínios. O estoque é compartilhado pelos aparelhos autorizados. O site usa a conta ChatGPT para verificar a identidade e pede uma senha adicional do Santana Gestão. O repositório público contém somente o código, testes e definições das tabelas.
 
-**Demonstração com dados fictícios.** Não insira dados pessoais ou comerciais reais. Esta versão não possui autenticação interna, sincronização entre dispositivos nem integração física com a balança.
+## Guia para o proprietário
 
-## Como executar
+1. Abra o site privado com a conta proprietária. Em Primeiro acesso, crie e repita uma senha exclusiva de 12 a 128 caracteres. Guarde-a em um gerenciador de senhas. Não há recuperação automática para o proprietário.
+2. Em Produtos e Fornecedores, cadastre exemplos fictícios. A versão 0.2 inicia uma base vazia. Ela mantém os testes antigos no armazenamento dos navegadores, sem importá-los nem exibi-los.
+3. Em Funcionários, selecione Novo funcionário. Informe nome, e-mail usado no ChatGPT e perfil. A pessoa também precisa de acesso como visitante do site privado. O cadastro interno não envia convites. Evite conceder edição do site.
+4. Cada pessoa entra com a própria conta ChatGPT e cria a senha do sistema. Para alterar a sua, clique nas iniciais no topo. Em um aparelho compartilhado use Sair da conta ao terminar.
+5. Em Funcionários, clique em Gerenciar para trocar perfil, bloquear, reativar ou solicitar nova senha. Essas ações invalidam as sessões antigas. Os últimos 50 eventos de acesso e gestão aparecem abaixo da equipe.
 
-Com Python 3 instalado, abra o terminal na pasta do projeto e execute
+| Perfil | Acesso nesta versão |
+| --- | --- |
+| Administrador | Proprietário, catálogo, fornecedores, equipe, auditoria e toda a movimentação |
+| Estoque | Consulta operacional, entrada com custo informado e saída por venda. Sem consulta de custos, preços ou telefone |
+| Vendedor | Saldos por lote sem origem, custos e histórico. Ainda não há separação por veículo |
+| Financeiro | Consulta de painel, custos, catálogo e movimentações, sem edição |
 
-```sh
-python -m http.server 8080 --bind 127.0.0.1 --directory dist
-```
+## Teste prático
 
-Acesse [localhost:8080](http://localhost:8080) no navegador. Para encerrar o servidor, pressione Ctrl+C.
+Abra o mesmo site em dois aparelhos autorizados. Em Nova pesagem, use 120 kg de muçarela com tara zero, capture, informe o custo e confirme. Confira o lote no segundo aparelho. A atualização automática consulta o servidor a cada 15 segundos com a página visível. Registre uma saída de 80 kg. Recarregue e confira 40 kg. Uma saída de 41 kg deve ser bloqueada. Se a conexão falhar, confira o histórico antes de repetir a operação. Não há fila offline nesta versão.
 
-Para rodar os testes com Node.js 24, execute
+## Desenvolvimento e operação
 
-```sh
-node --test test.js
-```
+- Node 24. Testes sem instalar dependências com `node --test test.js access.test.mjs`. O teste da API usa SQLite em memória com a migração real e identidades fictícias. Não substitui validação com contas reais em aparelhos distintos.
+- A interface em public chama a rota app/api/gestao. A hospedagem injeta a identidade verificada. A variável secreta SANTANA_OWNER identifica o e-mail autorizado para a primeira conta. Sem o provedor confiável, nunca exponha a aplicação aceitando cabeçalhos de identidade de origem arbitrária.
+- Para construir uma cópia configure localmente .openai/hosting.json com {"d1":"DB","r2":null} e use `npm ci` e `npm run build`. A publicação privada requer configuração própria da hospedagem, integração de identidade e banco D1. A execução estática da versão antiga não serve para esta versão.
+- db/schema.ts e drizzle definem a primeira migração. Gere mudanças futuras com `npm run db:generate` e preserve o histórico. O servidor em lib/service.mjs lê as movimentações em sequência e grava somente se a versão e a permissão continuarem válidas. O banco rejeita identificadores duplicados. As regras de pesagem e saldo ficam em lib/core.mjs.
+- A senha complementar usa PBKDF2-SHA256 com sal aleatório e 100 mil iterações, além da identidade exigida pela plataforma. As sessões duram até oito horas. Cinco erros em uma janela de 15 minutos impedem novas tentativas até o fim da janela.
+- Antes de dados reais, validar acesso e recuperação do proprietário, reforço da proteção de senhas, backups e restauração, limites de leitura do histórico, privacidade, auditoria e funcionamento simultâneo na hospedagem. O modo virtual aceita entradas simuladas. Não usar em produção, como comprovante fiscal ou como balança integrada.
 
-## Primeira versão
+## Histórico
 
-Cadastre um fornecedor e um produto, abra Nova pesagem, informe o bruto e a tara, capture, indique fornecedor e custo, confirme e anote o lote. Para acumular, volte a zero entre as capturas. Na saída escolha o mesmo produto e lote. Em Movimentações abra Detalhes. Venda aqui é só uma finalidade de retirada, sem geração de receita ou documento fiscal.
-
-## Decisões
-
-Aplicação estática sem dependências externas em execução. Ícones Lucide com licença em dist. ui.js contém navegação e indicadores. scale.js transforma os campos em leitura com modo, ciclo, horário, estado e gramas. No futuro injetar leituras autenticadas de serviço local com protocolo documentado e ciclos de zero físicos. Hoje o zero é simulado. core.js valida e calcula pelo histórico, custo em centavos por kg, estoque valorizado por lote arredondado ao centavo. storage.js usa IndexedDB versão 1, uma transação de leitura e gravação por operação e avisos entre abas da mesma origem. Todos os dados de teste estão no registro demo. Cada navegador gera sua própria base. Limpar o armazenamento remove os dados. Não há garantia de abertura offline nem de recuperação de capturas sem confirmação.
-
-## Validação e continuidade
-
-Fluxo de navegador em prévia com entrada 120 kg, saída 80 kg, recarga, bloqueio de 41 kg e conferência do histórico. Testes unitários cobrem também duas tentativas serializadas no domínio. Validar concorrência real entre dispositivos, celular, falhas, segurança e restauração antes de produção. Preservar os testes e fazer backup antes de migrações.
-
-Fase 2 em base separada sem importar dados demonstrativos. Introduzir servidor e banco central com transações, identificadores únicos, permissões por perfil no servidor e banco, auditoria, inventário, estornos, backups e restauração. Depois vendas e logística, financeiro, integração industrial e implantação com fila offline. Não usar em produção nem como controle fiscal ou sanitário.
+0.1 trouxe painel, catálogo, pesagens e histórico local. A versão 0.2 acrescenta o banco central, gestão de acessos e testes de concorrência. Próxima etapa prevista para o aplicativo instalável no celular.

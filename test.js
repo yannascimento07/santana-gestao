@@ -1,5 +1,5 @@
-const {test}=require('node:test'),a=require('node:assert/strict')
-const {grams,seed,change,capture,balance}=require('./dist/core')
+import {test} from 'node:test';import a from 'node:assert/strict'
+import {grams,seed,change,capture,balance} from './lib/core.mjs'
 const uuid=()=>crypto.randomUUID()
 const weight=(gross,tare=0)=>({mode:'Virtual',status:'Estável',gross,tare,cycle:uuid()})
 const entry=(...batch)=>({id:uuid(),p:'p0',f:'f0',cost:2500,sign:1,batch})

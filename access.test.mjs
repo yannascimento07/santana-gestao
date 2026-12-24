@@ -1,0 +1,89 @@
+import test from 'node:test'
+import a from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync,readdirSync} from 'node:fs'
+import {handle} from './lib/service.mjs'
+import {balance} from './lib/core.mjs'
+const admin='owner@example.invalid',pwd=crypto.randomUUID(),uuid=()=>crypto.randomUUID()
+function database(){
+ const db=new DatabaseSync(':memory:')
+ for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())db.exec(readFileSync('drizzle/'+file,'utf8'))
+ return {prepare(q){
+ const p=db.prepare(q)
+ let args=[]
+ return {bind(...values){args=values;return this},first(){return p.get(...args)??null},run(){return {meta:p.run(...args)}},all(){return {results:p.all(...args)}}}
+ },batch(list){db.exec('BEGIN');try{const r=list.map(x=>x.run());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}}
+}
+function client(db,email,uid=email){
+ let cookie=''
+ return async(action,fields={},status=200)=>{
+ const r=await handle(new Request('https://example.invalid/api/gestao',{method:'POST',headers:{cookie,'content-type':'application/json','x-santana':'1'},body:JSON.stringify({action,...fields})}),db,email?{email,userId:uid}:null,admin)
+ const v=await r.json()
+ a.equal(r.status,status,action+' '+(v.error||''))
+ if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0]
+ return v
+ }
+}
+async function init(){
+ const db=database(),owner=client(db,admin)
+ a.ok((await owner('begin')).setup)
+ await owner('setup',{password:pwd})
+ return {db,owner,async add(role){
+ const email=role.toLowerCase()+'@example.invalid',user=client(db,email)
+ await owner('staff',{task:'create',email,role,name:role})
+ await user('setup',{password:pwd})
+ return user
+ }}
+}
+test('acesso privado, senha pessoal, bloqueio de palpites e saída',async()=>{
+ const {db,owner}=await init()
+ await client(db,null)('begin',{},401)
+ await client(db,'x@example.invalid')('begin',{},403)
+ await client(db,admin,'another')('begin',{},403)
+ await owner('logout');await owner('read',{},401)
+ await owner('login',{password:pwd});await owner('password',{password:pwd+'a'})
+ await owner('read',{},401)
+ for(let i=0;i<5;i++)await owner('login',{password:pwd},400)
+ await owner('login',{password:pwd},429)
+})
+test('perfis e revogação em duas sessões, redefinição e auditoria',async()=>{
+ const {db,owner,add}=await init()
+ const first=await add('Estoque'),email='Estoque@example.invalid'.toLowerCase(),second=client(db,email)
+ await second('login',{password:pwd})
+ await first('staff',{task:'create'},403)
+ await owner('staff',{email,task:'role',role:'Vendedor'})
+ await first('read',{},401);await second('read',{},401)
+ await first('login',{password:pwd})
+ await first('write',{command:{}},403)
+ await owner('staff',{email,task:'block',role:'Vendedor'})
+ await first('read',{},403)
+ await owner('staff',{email,task:'enable',role:'Vendedor'})
+ await first('read',{},401)
+ await owner('staff',{email,task:'reset',role:'Vendedor'})
+ a.ok((await first('begin')).setup)
+ await first('setup',{password:pwd+'1'})
+ a.ok((await owner('read')).audit.some(x=>x.action==='Bloqueou'))
+})
+test('estoque compartilhado, dados filtrados, duplicidade e concorrência',async()=>{
+ const {owner,add}=await init()
+ const op=await add('Estoque'),seller=await add('Vendedor'),fin=await add('Financeiro')
+ const p=uuid(),f=uuid(),product={id:p,kind:'products',name:'Muçarela',category:'Queijo',variant:'',min:0,price:4000}
+ await op('write',{command:product},403)
+ await owner('write',{command:product})
+ await owner('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'1234',city:'Cidade'}})
+ const weight=gross=>[{gross,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]
+ const cmd={id:uuid(),sign:1,reason:'Compra',p,f,batch:weight(120000),cost:2500,note:'',operator:'Falso'}
+ await fin('write',{command:cmd},403)
+ await op('write',{command:cmd});await op('write',{command:cmd},409)
+ const st=await owner('read'),l=st.data.lots[0].id
+ a.equal(st.data.events[0].operator,'Estoque')
+ a.equal((await op('read')).data.lots[0].cost,undefined)
+ a.equal((await fin('read')).data.lots[0].cost,2500)
+ a.equal((await seller('read')).data.suppliers[0].name,'—')
+ const out=()=>({id:uuid(),sign:-1,l,reason:'Venda',batch:weight(80000),note:''})
+ await op('write',{command:{...out(),reason:'Avaria'}},403)
+ const results=await Promise.allSettled([owner('write',{command:out()}),op('write',{command:out()})])
+ a.equal(results.filter(x=>x.status==='fulfilled').length,1)
+ a.equal(balance((await fin('read')).data,l),40000)
+ await op('write',{command:out()},409)
+})
