@@ -8,8 +8,9 @@ function balance(s,l){
   return v+e.sign*(grams||0)
  },0)
 }
+function saleTotal(g,cents){return Math.round(g*cents/1000)}
 function lotsFor(s,p,f){
- return s.lots.filter(l=>l.p===p&&l.f===f)
+ return s.lots.filter(l=>l.p===p&&(f===undefined||l.f===f))
   .sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||a.date-b.date)
   .map(l=>({l:l.id,g:balance(s,l.id)})).filter(a=>a.g>0)
 }

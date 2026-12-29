@@ -132,3 +132,7 @@ aside .on{background:linear-gradient(110deg,#1544cd,#105bf5);box-shadow:inset 3p
 @media(max-width:700px){.sale{grid-template-columns:1fr auto;gap:8px}.sale button{grid-column:1/-1}.sale div:nth-child(2){text-align:right}}
 dialog .removeStaff{background:#fff1f2;color:#a71926;border:1px solid #efb1b7;margin-top:12px}
 dialog .removeStaff:hover{background:#ffe0e3}
+#supplierResults:not(:empty){margin:-10px 0 12px;padding:6px;border:1px solid #cbd8eb;border-radius:10px;max-height:220px;overflow:auto;background:white}
+#supplierResults button{display:block;width:100%;text-align:left;padding:12px;color:#123baf;overflow-wrap:anywhere}
+#supplierResults button:hover,#supplierResults button:focus{background:#e3edff}
+#saleTotal{font-size:1.2rem;color:#05603c}

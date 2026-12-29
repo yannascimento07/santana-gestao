@@ -38,7 +38,6 @@ async function api(action,fields={}){
 }
 async function transaction(command){
  const response=await api(command?'write':'read',command?{command}:{})
- if(command?.kind==='suppliers')command.supplierCode=response.supplierCode
  if(command?.sign===1)command.l=response.entryLot
  if(response.seq<seq)return S
  me=response.me;staff=response.staff||[];audit=response.audit||[];seq=response.seq

@@ -37,13 +37,15 @@ As versões 0.1 a 0.4 trouxeram estoque, pesagem virtual e manual, banco central
 
 Digite o peso bruto em kg. A tara é sempre zero. Use múltiplos de 100 g até 300 kg por pesagem. Para juntar várias leituras, clique em **Somar outra pesagem** entre elas. O último peso digitado já entra na confirmação.
 
-Escolha **Entrada** ou **Saída** e o produto. O administrador escolhe o fornecedor na lista. O funcionário informa o código de 8 caracteres. Na saída, o sistema desconta dos lotes dessa combinação por validade mais próxima e depois por ordem de entrada. Lotes sem validade ficam por último. Consulte a divisão em **Movimentações → Detalhes**.
+Na **Entrada**, selecione o produto, digite parte do nome do fornecedor e clique no resultado. Ao cadastrar um novo fornecedor durante uma entrada, o sistema já o seleciona.
+
+Na **Saída**, escolha o produto e informe o preço de venda por kg. O sistema multiplica o peso pelo preço e arredonda o total em centavos. A saída usa o saldo do produto entre todos os fornecedores, por validade mais próxima e depois por ordem de entrada. Lotes sem validade ficam por último. Administradores consultam o preço, o total e a origem em **Movimentações → Detalhes**. Vendas antigas sem preço ficam com um traço.
 
 Apenas administradores consultam e informam custos. Quando o perfil Vendedor / Estoque registra uma entrada, o administrador completa o valor em **Estoque → Informar custo**. O painel indica a pendência enquanto houver saldo sem custo. Só o proprietário pode convidar outro administrador ou mudar o acesso dele.
 
 ## Vendas fiadas
 
-Em **Estação de pesagem → Saída**, marque **Fiado**. Digite o nome do cliente, o valor total que falta receber por essa saída e a data da venda. O vencimento é opcional. A confirmação registra a dívida e desconta o estoque juntos. Para uma compra com vários produtos, informe em cada saída apenas o valor correspondente àquele produto.
+Em **Estação de pesagem → Saída**, marque **Fiado**. Digite o nome do cliente e a data da venda. O valor vem preenchido com o total da venda e pode ser reduzido se o cliente já pagou parte. O vencimento é opcional. A confirmação registra a dívida e desconta o estoque juntos. Para uma compra com vários produtos, informe em cada saída apenas o valor correspondente àquele produto.
 
 Quem registra a saída pode informar o fiado. Somente administradores consultam a lista de dívidas e o histórico de pagamentos. Como administrador, em **Fiados**, procure pelo nome, clique em **Receber** e informe quanto recebeu agora. O sistema mantém o saldo restante e guarda a data, a hora e o responsável pelo recebimento. Quando o saldo chegar a zero, consulte o histórico no filtro **Quitadas**. O recebimento não altera o estoque.
 
@@ -59,6 +61,6 @@ Em **Registrar recebimento**, preencha quem pagou e quanto pagou. Toque em **Reg
 
 Em **Fiados → Recebimentos da equipe**, o administrador escolhe **Conferir** e vincula o valor à venda correta ou seleciona **Sem vínculo com fiado**. Se o dinheiro cobrir várias vendas, confira uma parte por vez. Somente o valor vinculado reduz a dívida. Para o dinheiro já registrado pela equipe, evite usar o botão **Receber** da venda, que registra um pagamento novo.
 
-## Cadastro de fornecedores sem consulta
+## Busca de fornecedores
 
-Em **Novo fornecedor**, o funcionário cadastra o fornecedor e recebe o código de 8 caracteres para usar na pesagem. Se o cadastro for aberto durante a pesagem, o código preenche o campo vazio. Só administradores podem consultar a lista, os dados e os códigos em **Fornecedores**. O estoque do funcionário não mostra o fornecedor dos lotes.
+O funcionário pode cadastrar fornecedores em **Novo fornecedor** e pesquisar nomes para a entrada. Somente administradores consultam a lista completa, a cidade, o telefone e os saldos por fornecedor.

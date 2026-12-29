@@ -78,9 +78,9 @@ test('estoque compartilhado, dados filtrados, duplicidade e concorrência',async
  const p=uuid(),f=uuid(),product={id:p,kind:'products',name:'Muçarela',category:'Queijo',variant:'',min:0,price:4000}
  await op('write',{command:product},403)
  await owner('write',{command:product})
- const {supplierCode}=await owner('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'1234',city:'Cidade'}})
+ await owner('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'1234',city:'Cidade'}})
  const weight=gross=>[{gross,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]
- const cmd={id:uuid(),sign:1,reason:'Compra',p,supplierCode,batch:weight(120000),cost:2500,note:'',operator:'Falso'}
+ const cmd={id:uuid(),sign:1,reason:'Compra',p,f,batch:weight(120000),cost:2500,note:'',operator:'Falso'}
  await op('write',{command:cmd},403)
  delete cmd.cost
  await op('write',{command:cmd});await op('write',{command:cmd},409)
@@ -96,7 +96,7 @@ test('estoque compartilhado, dados filtrados, duplicidade e concorrência',async
  a.equal((await seller('read')).data.lots[0].cost,undefined)
  a.equal((await seller('read')).data.suppliers,undefined)
  a.equal(st.data.suppliers[0].name,'Fazenda')
- const out=()=>({id:uuid(),sign:-1,l,reason:'Venda',batch:weight(80000),note:''})
+ const out=()=>({id:uuid(),sign:-1,p,unitPrice:3500,reason:'Venda',batch:weight(80000),note:''})
  await op('write',{command:{...out(),reason:'Avaria'}},403)
  const results=await Promise.allSettled([owner('write',{command:out()}),op('write',{command:out()})])
  a.equal(results.filter(x=>x.status==='fulfilled').length,1)
@@ -243,18 +243,18 @@ test('segundo administrador, custos e saída automática em dois lotes',async()=
  await second('staff',{...request,email:admin,task:'block'},400)
  const op=await add('Estoque'),p=uuid(),f=uuid()
  await second('write',{command:{id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:0}})
- const {supplierCode}=await second('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'}})
+ await second('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'}})
  const move=(sign,gross)=>({id:uuid(),sign,p,f,batch:[{gross,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]})
  for(let i=0;i<2;i++)await second('write',{command:{...move(1,500),cost:3000}})
  a.equal((await owner('read')).data.lots[0].cost,3000)
  a.equal((await op('read')).data.events[0].cost,undefined)
- const command={...move(-1,900),supplierCode}
+ const command={...move(-1,900),unitPrice:3500}
  await op('write',{command})
  await op('write',{command},409)
  const s=(await second('read')).data
  a.deepEqual(s.events.at(-1).allocations.map(x=>x.g),[500,400])
  a.equal(balance(s,s.lots[1].id),100)
- await op('write',{command:{...move(-1,200),supplierCode}},409)
+ await op('write',{command:{...move(-1,200),unitPrice:3500}},409)
  await owner('staff',{...request,task:'block'})
  await second('read',{},401)
 })
@@ -263,18 +263,18 @@ test('fiado e baixa atômicos, recebimentos parciais, quitação e privacidade',
  const p=uuid(),f=uuid()
  const write=(command,status=200)=>owner('write',{command},status)
  await write({id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:0})
- const {supplierCode}=await write({id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'})
+ await write({id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'})
  const move=(sign,gross)=>({id:uuid(),sign,p,f,batch:[{gross,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]})
  await write({...move(1,5000),cost:1500})
  const credit={customer:'Cliente Teste',amount:8999,date:'2026-01-01',due:'2026-01-10'}
- const sale={...move(-1,2000),reason:'Venda',credit}
+ const sale={...move(-1,2000),unitPrice:4500,reason:'Venda',credit}
  for(const invalid of [{customer:'  '},{amount:0},{amount:1.2},{date:'2026-02-30'},{due:'2025-12-31'},{date:'2999-01-01'}]){
   await write({...sale,credit:{...credit,...invalid}},400)
  }
  await write({...sale,sign:1,reason:'Compra',cost:100},400)
  await write({...sale,...move(-1,6000)},409)
  a.equal((await owner('read')).data.events.length,1)
- await op('write',{command:{...sale,supplierCode}})
+ await op('write',{command:sale})
  await write(sale,409)
  const payment={id:uuid(),kind:'payments',amount:3999,expected:8999,sale:sale.id}
  await op('write',{command:payment},403)
@@ -301,8 +301,8 @@ test('excluir exige bloqueio atual e confirmação, preserva estoque e permite n
  const op=await add('Estoque'),email='estoque@example.invalid',role=unified
  const p=uuid(),f=uuid()
  await owner('write',{command:{id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:0}})
- const {supplierCode}=await owner('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'}})
- await op('write',{command:{id:uuid(),sign:1,p,supplierCode,batch:[{gross:500,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]}})
+ await owner('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'}})
+ await op('write',{command:{id:uuid(),sign:1,p,f,batch:[{gross:500,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]}})
  const request=async()=>{
   const {uid,version}=(await owner('read')).staff.find(u=>u.email===email)
   return {task:'delete',email,uid,version,confirmDelete:true}
@@ -370,17 +370,14 @@ test('perfil unificado, limites administrativos e contas antigas',async()=>{
 test('funcionário registra dinheiro sem consultar dívidas e administrador confere sem duplicar',async()=>{
  const {owner,add}=await init(),op=await add('Estoque'),p=uuid(),f=uuid()
  await owner('write',{command:{id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:4999}})
- const {supplierCode,data}=await op('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'1234',city:'Cidade'}})
- a.match(supplierCode,/^[0-9A-F]{8}$/)
+ const {data}=await op('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'1234',city:'Cidade'}})
  a.equal(data.suppliers,undefined)
- const move=sign=>({id:uuid(),sign,p,supplierCode,batch:[{gross:200,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]})
+ const move=sign=>({id:uuid(),sign,p,f,batch:[{gross:200,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]})
  const entry=await op('write',{command:{...move(1),batch:[{...move(1).batch[0],gross:500}]}})
  a.equal(entry.entryLot,entry.data.lots[0].id)
  a.equal(entry.data.lots[0].f,undefined)
- await op('write',{command:{...move(1),supplierCode:undefined,f}},400)
- await op('write',{command:{...move(1),supplierCode:supplierCode==='FFFFFFFF'?'AAAAAAAA':'FFFFFFFF'}},400)
- a.equal((await owner('read')).data.suppliers[0].code,supplierCode)
- const sale={...move(-1),reason:'Venda',credit:{customer:'Cliente privado',amount:9000,date:'2026-01-01'}}
+ await op('write',{command:{...move(1),f:undefined}},400)
+ const sale={...move(-1),unitPrice:45000,reason:'Venda',credit:{customer:'Cliente privado',amount:9000,date:'2026-01-01'}}
  const created=await op('write',{command:sale})
  a.equal(created.receiptCode,undefined)
  a.equal((await owner('read')).data.events.at(-1).receiptCode,undefined)
@@ -395,7 +392,7 @@ test('funcionário registra dinheiro sem consultar dívidas e administrador conf
  a.equal(balance(view.data),300)
  a.deepEqual(Object.keys(view.data.events[0]).sort(),['g','l','sign'])
  for(const result of [registered,other,view]){
-  for(const privateValue of [f,supplierCode,'Fazenda','Cidade',payment.payer,payment.id,sale.id,sale.credit.customer,'operator','receipts','payments','price','phone','cost','audit','batch'])a.ok(!JSON.stringify(result).includes(privateValue))
+  for(const privateValue of [f,'Fazenda','Cidade',payment.payer,payment.id,sale.id,sale.credit.customer,'operator','receipts','payments','price','phone','cost','audit','batch'])a.ok(!JSON.stringify(result).includes(privateValue))
  }
  const before=(await owner('read')).data
  a.equal(before.payments.length,0)
@@ -418,18 +415,44 @@ test('funcionário registra dinheiro sem consultar dívidas e administrador conf
  a.equal(adminData.payments[1].sale,null)
  a.equal(balance(adminData),300)
 })
-test('fornecedor anterior à mudança continua disponível só para administrador e pesagem por código',async()=>{
+test('fornecedor anterior à mudança continua disponível só para administrador e pesagem por nome',async()=>{
  const {db,owner,add}=await init(),op=await add('Estoque'),p=uuid(),f=uuid()
  const item={kind:'suppliers',id:f,name:'Origem privada',city:'Cidade antiga',phone:'111'}
  db.prepare('INSERT INTO ledger(seq,id,email,stamp,payload) VALUES(?,?,?,?,?)').bind(1,f,admin,Date.now(),JSON.stringify({kind:item.kind,item})).run()
  const {data}=await owner('write',{command:{id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:0}})
- const supplierCode=data.suppliers[0].code
- a.match(supplierCode,/^[A-F0-9]{8}$/)
- const entry=await op('write',{command:{id:uuid(),sign:1,p,supplierCode,batch:[{gross:1000,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]}})
+ const entry=await op('write',{command:{id:uuid(),sign:1,p,f,batch:[{gross:1000,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]}})
  a.equal(entry.data.suppliers,undefined)
  a.equal(entry.data.lots[0].f,undefined)
  const full=(await owner('read')).data
  a.equal(full.lots[0].f,f)
  a.equal(full.suppliers[0].name,item.name)
- a.equal(full.suppliers[0].code,supplierCode)
+ a.equal(full.suppliers[0].code,undefined)
+})
+test('entrada por nome e venda de 10 kg sem fornecedor, com preço e total no histórico',async()=>{
+ const {owner,add}=await init(),op=await add('Estoque'),p=uuid()
+ await owner('write',{command:{kind:'products',id:p,name:'Muçarela',category:'Queijo',variant:'',price:0,min:0}})
+ const move=(sign,gross)=>({id:uuid(),sign,p,batch:[{gross,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]})
+ for(const name of ['Sítio Azul','Sítio Verde']){
+  const id=uuid()
+  await op('write',{command:{kind:'suppliers',id,name,city:'Cidade',phone:'999'}})
+  const {names}=await op('findSupplier',{query:name.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()})
+  a.deepEqual(names,[{id,name}])
+  await op('write',{command:{...move(1,6000),f:names[0].id}})
+ }
+ await op('findSupplier',{query:''},400)
+ const sale=move(-1,10000)
+ for(const unitPrice of [undefined,0,-50,1.5])await op('write',{command:{...sale,unitPrice}},400)
+ await op('write',{command:{...sale,unitPrice:3250,saleTotal:1,credit:{customer:'Teste',amount:32501,date:'2026-01-01'}}},409)
+ const {data}=await op('write',{command:{...sale,unitPrice:3250,saleTotal:1}})
+ a.equal(balance(data),2000)
+ a.equal(data.events[0].unitPrice,undefined)
+ const full=(await owner('read')).data,e=full.events.at(-1)
+ a.equal(e.unitPrice,3250)
+ a.equal(e.saleTotal,32500)
+ a.equal(e.operator,'Estoque')
+ a.equal(e.credit,undefined)
+ a.equal(e.f,undefined)
+ a.deepEqual(e.allocations.map(a=>a.g),[6000,4000])
+ await op('write',{command:{...move(-1,500),unitPrice:3299}})
+ a.equal((await owner('read')).data.events.at(-1).saleTotal,1650)
 })

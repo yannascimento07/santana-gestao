@@ -26,8 +26,8 @@ function render(){
  $('section').innerHTML=`<div class="title"><div><h1>${pages[page]}</h1><p>${subtitles[page]}</p></div>${page===1||page===7||(!admin()&&page===4)?'':`<button class="primary" onclick="${page===6?'editUser()':page>=4?'register()':'go(1)'}">${ico('Plus')}${page===6?'Novo funcionário':page===4?'Novo produto':page===5?'Novo fornecedor':'Nova pesagem'}</button>`}</div>`
  if(page===7&&admin()){showCredits();return}
  if(page===6){$('section').insertAdjacentHTML('beforeend',team());return}
- if(page===1&&(!S.products.length||(admin()&&!S.suppliers.length))){
- $('section').insertAdjacentHTML('beforeend','<article><h2>Antes da primeira pesagem</h2><p>É preciso ter um produto e um fornecedor. O administrador cadastra produtos. Você pode cadastrar fornecedores em Novo fornecedor.</p></article>');return
+ if(page===1&&(!S.products.length)){
+ $('section').insertAdjacentHTML('beforeend','<article><h2>Antes da primeira pesagem</h2><p>Peça ao administrador para cadastrar um produto.</p></article>');return
  }
  if(page===1)return station()
  $('section').insertAdjacentHTML('beforeend',page===0?((admin()&&(!S.products.length||!S.suppliers.length))?'<article style="margin-bottom:20px"><h2>Prepare seu estoque de teste</h2><p>O banco compartilhado começa vazio. Cadastre um produto e um fornecedor fictícios antes de pesar.</p><div class="actions"><button class="link" onclick="go(4)">1. Produtos</button><button class="link" onclick="go(5)">2. Fornecedores</button><button class="link" onclick="go(6)">3. Funcionários</button></div></article>':'')+dashboard():page===3?historyTable():catalog())
@@ -51,17 +51,21 @@ function table(title,cols,rows,short=false){
  return `<article class="table"><div class="head"><h2>${title}</h2>${short?`<button class="link" onclick="go(3)">Ver todas ${ico('ArrowRight')}</button>`:`<input type="search" aria-label="Pesquisar" placeholder="Pesquisar..." oninput="filterRows(this)">`}</div><div class="scroll"><table><thead><tr>${cols.map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}</tbody></table></div><p class="empty notice" ${rows.length?"hidden":""}>Nenhum resultado encontrado.</p></article>`
 }
 function filterRows(input){let q=input.value,root=input.closest("article");let count=0;for(let r of root.querySelectorAll('tbody tr')){r.hidden=!r.textContent.toLowerCase().includes(q.trim().toLowerCase());if(!r.hidden)count++}root.querySelector('.empty').hidden=!!count}
+function origins(e){
+ const names=new Set((e.allocations||[e]).map(part=>supplier(lot(part)).name))
+ return [...names].map(esc).join(', ')
+}
 function historyTable(short=false){
  let events=S.events.slice().reverse()
- return table(short?'Últimas movimentações':'Histórico completo',['Data e hora','Tipo','Produto','Lote','Fornecedor','Peso',...(short?[]:['Origem do peso','Finalidade','Registro'])],events.slice(0,short?5:events.length).map(e=>{
+ return table(short?'Últimas movimentações':'Histórico completo',['Data e hora','Tipo','Produto','Lote','Fornecedor','Peso',...(short?[]:['Preço/kg','Total da venda','Origem do peso','Finalidade','Registro'])],events.slice(0,short?5:events.length).map(e=>{
  let l=lot(e),plus=e.sign>0
- return [date(e.time),`<span class="tag ${plus?'in':'out'}">${ico(plus?'ArrowDownLeft':'ArrowUpRight')}${plus?'Entrada':'Saída'}</span>`,name(product(l)),e.allocations?.length>1?e.allocations.length+' lotes':l.id,esc(supplier(l).name),`<b class="${plus?'positive':'negative'}">${plus?'+':'−'}${kg(e.g)}</b>`,...(short?[]:[e.batch[0].mode,e.credit?"Venda fiada":esc(e.reason),`<button class="link" onclick="detail('${e.id}')">Detalhes</button>`])]
+ return [date(e.time),`<span class="tag ${plus?'in':'out'}">${ico(plus?'ArrowDownLeft':'ArrowUpRight')}${plus?'Entrada':'Saída'}</span>`,name(product(l)),e.allocations?.length>1?e.allocations.length+' lotes':l.id,origins(e),`<b class="${plus?'positive':'negative'}">${plus?'+':'−'}${kg(e.g)}</b>`,...(short?[]:[e.unitPrice!=null?money(e.unitPrice):'—',e.saleTotal!=null?money(e.saleTotal):'—',e.batch[0].mode,e.credit?"Venda fiada":esc(e.reason),`<button class="link" onclick="detail('${e.id}')">Detalhes</button>`])]
  }),short)
 }
 function popup(title,html){modal.innerHTML=`<div class="line"><h2>${title}</h2><button aria-label="Fechar" onclick="modal.close()">${ico('X')}</button></div>${html}`;modal.showModal()}
 function detail(key){
  let e=S.events.find(x=>x.id===key),l=lot(e)
- popup((e.allocations?.length>1?'Saída de vários lotes':l.id)+' • '+name(product(l)),`<p>${esc(supplier(l).name)} • ${date(e.time)}</p><div class="notice">${e.sign>0?'Entrada':'Saída'} • ${esc(e.reason)} • ${kg(e.g)}<br>${esc(e.operator)} • ${e.place}<br>${esc(e.note)}</div>${e.credit?`<p>Fiado · ${esc(e.credit.customer)} · ${money(e.credit.amount)}</p>`:""}${(e.allocations||[]).map(a=>`<p>${a.l} · ${kg(a.g)}</p>`).join('')}${e.batch.map(r=>`<div class="entry">${r.mode} • ${date(r.time)}<br>Bruto ${kg(r.gross)} • Tara ${kg(r.tare)} • Líquido ${kg(r.g)}</div>`).join('')}<p>${e.id}</p>`)
+ popup((e.allocations?.length>1?'Saída de vários lotes':l.id)+' • '+name(product(l)),`<p>${origins(e)} • ${date(e.time)}</p><div class="notice">${e.sign>0?'Entrada':'Saída'} • ${esc(e.reason)} • ${kg(e.g)}<br>${esc(e.operator)} • ${e.place}<br>${esc(e.note)}</div>${e.unitPrice!=null?`<p>${kg(e.g)} × ${money(e.unitPrice)}/kg · <b>${money(e.saleTotal)}</b></p>`:''}${e.credit?`<p>Fiado · ${esc(e.credit.customer)} · ${money(e.credit.amount)}</p>`:""}${(e.allocations||[]).map(a=>`<p>${a.l} · ${esc(supplier(lot(a)).name)} · ${kg(a.g)}</p>`).join('')}${e.batch.map(r=>`<div class="entry">${r.mode} • ${date(r.time)}<br>Bruto ${kg(r.gross)} • Tara ${kg(r.tare)} • Líquido ${kg(r.g)}</div>`).join('')}<p>${e.id}</p>`)
 }
 function sortedLots(){return S.lots.slice().sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||a.date-b.date)}
 function catalog(){
@@ -71,7 +75,7 @@ function catalog(){
  return [name(p),esc(p.category),...(admin()?[p.price?money(p.price):'—']:[]),kg(p.min),kg(g)+(g<p.min?' • Abaixo do mínimo':'')]
  }))
  if(!admin())return ''
- return table('Fornecedores cadastrados',['Nome','Código','Cidade','Telefone','Total recebido','Saldo atual'],S.suppliers.map(f=>[esc(f.name),esc(f.code),esc(f.city),esc(f.phone||'—'),kg(sum(S.events,e=>e.sign===1&&lot(e).f===f.id?e.g:0)),kg(sum(S.lots,l=>l.f===f.id?balance(S,l.id):0))]))
+ return table('Fornecedores cadastrados',['Nome','Cidade','Telefone','Total recebido','Saldo atual'],S.suppliers.map(f=>[esc(f.name),esc(f.city),esc(f.phone||'—'),kg(sum(S.events,e=>e.sign===1&&lot(e).f===f.id?e.g:0)),kg(sum(S.lots,l=>l.f===f.id?balance(S,l.id):0))]))
 }
 const field=(label,key,required=true,type='text',other='')=>`<label>${label}<input name="${key}" id="${key}" type="${type}" maxlength="65" ${required?'required':''} ${other}></label>`
 function register(){
@@ -86,9 +90,9 @@ function register(){
  const command={...o,id:id(),kind:isP?'products':'suppliers'}
  S=await transaction(command)
  modal.close()
- if(!admin()){
-  if(page===1&&$('#supplierCode')&&!$('#supplierCode').value)$('#supplierCode').value=command.supplierCode
-  popup('Fornecedor cadastrado',`<p>Guarde este código para a pesagem. Se precisar dele novamente, peça ao administrador.</p><div class="notice"><strong>${esc(command.supplierCode)}</strong></div><button class="primary wide" onclick="modal.close()">Concluir</button>`)
+ if(page===1||!admin()){
+  if(page===1&&$('#supplierName'))chooseSupplier(command)
+  toast('Fornecedor cadastrado.')
   return
  }
  render();toast('Cadastro salvo')
