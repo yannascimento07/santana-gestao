@@ -459,9 +459,9 @@ test('entrada por nome e venda de 10 kg sem fornecedor, com preço e total no hi
 
 test('pagamentos de despesas restritos ao administrador, persistidos sem duplicar',async()=>{
  const {owner,add}=await init(),staff=await add('Estoque')
- const expense={kind:'expenses',id:uuid(),category:'Frete',amount:2450,date:'2026-01-10',description:'Entrega de teste',operator:'Outro'}
+ const expense={kind:'expenses',id:uuid(),category:'Outras despesas',amount:2450,date:'2026-01-10',operator:'Outro'}
  await staff('write',{command:expense},403)
- for(const invalid of [{amount:0},{amount:1.5},{category:'Inválida'},{date:'2026-02-31'},{date:'2999-01-01'},{description:' '}]){
+ for(const invalid of [{amount:0},{amount:1.5},{category:'Inválida'},{date:'2026-02-31'},{date:'2999-01-01'},{category:'Frete'},{category:''}]){
   await owner('write',{command:{...expense,...invalid}},400)
  }
  await owner('write',{command:expense})
@@ -473,7 +473,20 @@ test('pagamentos de despesas restritos ao administrador, persistidos sem duplica
  a.equal(balance(s),0)
  const view=(await staff('read')).data
  a.equal(view.expenses,undefined)
- a.ok(!JSON.stringify(view).includes(expense.description))
+ a.ok(!JSON.stringify(view).includes(expense.id))
+ for(const category of ['Pagamento de mercadoria','Pagamento de funcionário']){
+  await owner('write',{command:{...expense,id:uuid(),category}})
+ }
+ const data=(await owner('read')).data
+ a.equal(data.expenses.length,3)
+ a.ok(data.expenses.every(x=>!Object.hasOwn(x,'description')))
+ const summary=runInNewContext(['core','finance'].map(n=>readFileSync('public/'+n+'.js','utf8')).join('\n')+'\nfinanceSummary')
+ const report=summary(data,'all')
+ a.equal(report.purchases,2450)
+ a.equal(report.operating,4900)
+ a.equal(report.outgoing,7350)
+ a.equal(report.result,-4900)
+ a.deepEqual(Array.from(report.entries,x=>x.description).sort(),data.expenses.map(x=>x.category).sort())
 })
 
 test('caixa, lucro por lote, fiado parcial, recebimento conferido e períodos locais',()=>{

@@ -72,6 +72,6 @@ O perfil Vendedor / Estoque inicia na Estação de pesagem e volta para ela apó
 Só administradores veem **Visão geral → Finanças**. O período inicial é o mês atual. Também há filtros para hoje, mês anterior e todo o período. Em **Ver cálculo e extrato do período**, confira as entradas e saídas.
 
 - O dinheiro recebido soma o valor pago na venda e os recebimentos posteriores. A parte fiada entra no caixa apenas quando recebida. O dinheiro registrado por um funcionário é contado no dia em que ele registrou. A conferência pelo administrador não soma esse dinheiro novamente.
-- Em **Registrar saída de dinheiro**, anote cada pagamento efetivo uma vez. Selecione **Mercadorias** ao pagar fornecedores por produtos para revenda. Informar o custo por kg no estoque não registra um pagamento.
+- Em **Registrar saída de dinheiro**, anote cada pagamento efetivo uma vez. Escolha **Pagamento de mercadoria**, **Outras despesas** ou **Pagamento de funcionário** e informe apenas o valor e a data do pagamento. Informar o custo por kg no estoque não registra um pagamento.
 - O saldo do período é o dinheiro recebido menos o dinheiro pago. Não inclui o saldo inicial da conta.
 - O lucro estimado considera as vendas, incluindo fiados, menos o custo dos lotes vendidos e as despesas operacionais pagas no período. Compras de mercadorias e outras retiradas afetam apenas o caixa. A estimativa depende dos gastos registrados. Se faltar preço ou custo em vendas, o painel indica pendência.

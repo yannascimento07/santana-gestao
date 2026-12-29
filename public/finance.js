@@ -1,5 +1,5 @@
 let financePeriod='month'
-const expenseTypes=['Mercadorias','Frete','Combustível','Pessoal','Aluguel','Energia','Outras despesas','Outras retiradas']
+const expenseTypes=['Pagamento de mercadoria','Outras despesas','Pagamento de funcionário']
 
 // Datas locais em UTC−3 e valores em centavos. A conferência de um recebimento
 // apenas o associa ao fiado, sem lançar outra entrada no caixa.
@@ -39,10 +39,10 @@ function financeSummary(state,period,now=Date.now()){
  }
  for(const x of state.expenses||[]){
   if(!includes(x.date))continue
-  if(x.category==='Mercadorias')purchases+=x.amount
+  if(x.category==='Mercadorias'||x.category==='Pagamento de mercadoria')purchases+=x.amount
   else if(x.category==='Outras retiradas')other+=x.amount
   else operating+=x.amount
-  entries.push({date:x.date,time:x.time,description:x.category+' · '+x.description,operator:x.operator,amount:-x.amount})
+  entries.push({date:x.date,time:x.time,description:x.description?x.category+' · '+x.description:x.category,operator:x.operator,amount:-x.amount})
  }
  const incoming=immediate+collected,outgoing=purchases+operating+other
  const result=missingCost||missingPrice?null:sales-cost-operating
@@ -84,15 +84,13 @@ function financePanel(){
 function newExpense(){
  if(!admin())return
  const today=day(Date.now()),expenseId=id()
- popup('Registrar saída de dinheiro',`<p>Registre somente valores já pagos. O custo informado na pesagem não gera um pagamento automático.</p>
- <form><label>Categoria<select name="category" required><option value="">Selecione</option>${expenseTypes.map(c=>`<option>${c}</option>`).join('')}</select></label>
- <label>Descrição<input required maxlength="65" name="description" placeholder="Ex. Frete para Itabaiana"></label>
+ popup('Registrar saída de dinheiro',`<form><label>Categoria<select name="category" required><option value="" disabled selected>Selecione</option>${expenseTypes.map(c=>`<option>${c}</option>`).join('')}</select></label>
  <label>Valor pago (R$)<input required type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" name="paid" placeholder="0,00"></label>
  <label>Data do pagamento<input required name="date" type="date" value="${today}" max="${today}"></label>
  <div class="err" role="alert"></div><button class="primary wide">Salvar pagamento</button></form>`)
  submitForm(modal.querySelector('form'),async fields=>{
   const amount=Math.round(Number(fields.paid)*100)
-  S=await transaction({kind:'expenses',id:expenseId,amount,description:fields.description.trim(),date:fields.date,category:fields.category})
+  S=await transaction({kind:'expenses',id:expenseId,amount,date:fields.date,category:fields.category})
   if(!financeSummary(S,financePeriod).entries.some(x=>x.date===fields.date))financePeriod='all'
   modal.close();render();toast('Pagamento registrado · '+money(amount))
  })
