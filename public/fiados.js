@@ -13,6 +13,7 @@ function showCredits(){
  $('section').insertAdjacentHTML('beforeend',`
  <div class="pair totals"><article><span>Falta receber</span><strong>${money(sum(open,s=>s.remaining))}</strong>${open.length} em aberto</article>
  <article><span>Em atraso</span><strong>${money(sum(late,s=>s.remaining))}</strong>${late.length} com vencimento passado</article></div>
+ ${teamReceipts()}
  <article class="credits"><div class="line"><h2>Vendas fiadas</h2></div>
  <div class="creditFilters" role="group" aria-label="Situação">
  <button data-state="open">Em aberto</button>
@@ -31,7 +32,6 @@ function showCredits(){
    const c=e.credit
    return `<div class="sale"><div><b>${esc(c.customer)}</b>
    <small>${shortDate(c.date)} · ${name(product(lot(e)))} · ${kg(e.g)}</small>
-   <small>Código · ${esc(e.receiptCode)}</small>
    <small>Venda de ${money(c.amount)}${c.due?' · Venc. '+shortDate(c.due):''}</small></div>
    <div><span class="tag" data-state="${!remaining?'paid':late?'late':'open'}">${remaining?late?'Em atraso':'Em aberto':'Quitada'}</span><b>${money(remaining)}</b></div>
    <button class="${remaining?'primary':'border'}" onclick="receipt('${e.id}')">${remaining?'Receber':'Histórico'}</button></div>`
@@ -50,6 +50,7 @@ function receipt(key){
  <p>Valor da venda · ${money(e.credit.amount)}</p>
  ${receipts.map(r=>`<div class="entry">${money(r.amount)} recebidos<small>${date(r.time)} · ${esc(r.operator)}</small></div>`).join('')}
  <div class="notice">${remaining?'Falta receber · '+money(remaining):'Venda quitada'}</div>
+ ${remaining&&S.receipts?.some(r=>unassigned(r)>0)?'<p class="notice">Se a equipe já registrou o dinheiro, use Conferir em Recebimentos da equipe para evitar uma baixa duplicada.</p>':''}
  ${remaining?`<form><label>Quanto recebeu agora (R$)?<input name="paid" type="number" inputmode="decimal" min="0.01" step="0.01" max="${remaining/100}" required></label>
  <div class="err" role="alert"></div><button class="primary wide">Confirmar recebimento</button></form>`:''}`)
  if(!remaining)return
@@ -66,19 +67,64 @@ function receipt(key){
 function recordPayment(){
  if(me.role!==staffRole)return
  $('aside').classList.remove('open')
- popup('Registrar recebimento',`<p>Use o código entregue na venda. Se o cliente não tiver o código, peça ao administrador.</p>
- <form><label>Código da venda<input required name="code" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="12 letras e números"></label>
- <label>Valor recebido agora (R$)<input required name="paid" type="number" inputmode="decimal" min="0.01" max="100000000" step="0.01"></label>
+ popup('Registrar recebimento',`<form autocomplete="off">
+ <label>Quem pagou?<input required name="payer" maxlength="65" placeholder="Nome de quem pagou" autocapitalize="words"></label>
+ <label>Quanto pagou (R$)?<input required name="paid" type="number" inputmode="decimal" min="0.01" max="100000000" step="0.01" placeholder="0,00"></label>
  <div class="err" role="alert"></div><button class="primary wide">Registrar recebimento</button></form>`)
  const paymentId=id()
  submitForm(modal.querySelector('form'),async fields=>{
-  const code=fields.code.replace(/[\s-]/g,'').toUpperCase(),amount=Math.round(Number(fields.paid)*100)
-  if(!/^[0-9A-F]{12}$/.test(code))throw Error('Confira os 12 caracteres do código.')
-  if(!confirm(`Confirmar recebimento de ${money(amount)} para a venda ${code}?`))return
-  S=await transaction({kind:'payments',id:paymentId,code,amount,seq})
+  const payer=fields.payer.trim(),amount=Math.round(Number(fields.paid)*100)
+  if(!payer)throw Error('Informe quem pagou.')
+  S=await transaction({kind:'receipts',id:paymentId,payer,amount})
   modal.close()
   if(page===1&&$('#gross'))updateScale()
   else render()
   toast('Recebimento registrado.')
+ })
+}
+
+function unassigned(r){
+ return r.amount-sum(S.payments,p=>p.source===r.id?p.amount:0)
+}
+function teamReceipts(){
+ const all=(S.receipts||[]).slice().reverse()
+ if(!all.length)return ''
+ const pending=all.filter(r=>unassigned(r)>0),done=all.filter(r=>!unassigned(r))
+ const row=r=>`<div class="sale"><div><b>${esc(r.payer)}</b>
+ <small>${date(r.time)} · ${esc(r.operator)}</small></div>
+ <div><b>${money(r.amount)}</b><small>${unassigned(r)?money(unassigned(r))+' a conferir':'Conferido'}</small></div>
+ <button class="${unassigned(r)?'primary':'border'}" onclick="reviewReceipt('${r.id}')">${unassigned(r)?'Conferir':'Histórico'}</button></div>`
+ return `<article style="margin-bottom:18px"><h2>Recebimentos da equipe</h2>
+ ${pending.length?`<p>${money(sum(pending,unassigned))} a conferir. Só os valores vinculados a uma venda reduzem o saldo dos fiados.</p>`:''}
+ ${pending.map(row).join('')}
+ ${done.length?`<details><summary>Conferidos (${done.length})</summary>${done.map(row).join('')}</details>`:''}</article>`
+}
+function reviewReceipt(key){
+ if(!admin())return
+ const r=S.receipts.find(item=>item.id===key),available=unassigned(r)
+ const sales=S.events.filter(e=>e.credit).map(creditSummary).filter(s=>s.remaining>0).reverse()
+ const label=e=>`${esc(e.credit.customer)} · ${shortDate(e.credit.date)} · ${name(product(lot(e)))} · ${kg(e.g)} · ${date(e.time)}`
+ const history=S.payments.filter(p=>p.source===key).map(p=>`<div class="entry">${money(p.amount)} · ${p.sale?label(S.events.find(e=>e.id===p.sale)):'Sem vínculo com fiado'}<small>${date(p.time)} · ${esc(p.operator)}</small></div>`).join('')
+ popup(esc(r.payer),`<p>${money(r.amount)} recebidos em ${date(r.time)} por ${esc(r.operator)}</p>${history}
+ ${available?`<div class="notice">A conferir · ${money(available)}</div>
+ <form><label>Destino do valor<select name="sale" required>
+ <option value="">Escolha uma venda ou marque sem vínculo</option>
+ <option value="none">Sem vínculo com fiado</option>
+ ${sales.map(({e,remaining})=>`<option value="${e.id}">${label(e)} · saldo ${money(remaining)}</option>`).join('')}</select></label>
+ <label>Valor a conferir (R$)<input required type="number" name="paid" min="0.01" step="0.01" inputmode="decimal"></label>
+ <p role="status"></p><div class="err" role="alert"></div><button class="primary wide">Confirmar</button></form>`:''}`)
+ if(!available)return
+ const form=modal.querySelector('form'),paymentId=id()
+ form.elements.sale.onchange=()=>{
+  const sale=sales.find(s=>s.e.id===form.elements.sale.value)
+  const limit=Math.min(available,sale?.remaining??available)
+  form.elements.paid.max=form.elements.paid.value=(limit/100).toFixed(2)
+  form.querySelector('p').textContent=sale?'Abater do fiado de '+sale.e.credit.customer+' · saldo '+money(sale.remaining):'Nenhuma dívida será alterada.'
+ }
+ submitForm(form,async fields=>{
+  const sale=sales.find(s=>s.e.id===fields.sale)
+  if(!sale&&fields.sale!=='none')throw Error('Escolha o destino do valor.')
+  S=await transaction({kind:'payments',id:paymentId,source:key,unassigned:available,sale:sale?.e.id??null,expected:sale?.remaining,amount:Math.round(Number(fields.paid)*100)})
+  modal.close();render();toast('Recebimento conferido.')
  })
 }

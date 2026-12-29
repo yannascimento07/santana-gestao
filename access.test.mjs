@@ -277,7 +277,7 @@ test('fiado e baixa atômicos, recebimentos parciais, quitação e privacidade',
  await op('write',{command:{...sale,supplierCode}})
  await write(sale,409)
  const payment={id:uuid(),kind:'payments',amount:3999,expected:8999,sale:sale.id}
- await op('write',{command:payment},400)
+ await op('write',{command:payment},403)
  await write({...payment,amount:9000},400)
  await write({...payment,amount:-1},400)
  const results=await Promise.allSettled([write(payment),write({...payment,id:uuid()})])
@@ -367,7 +367,7 @@ test('perfil unificado, limites administrativos e contas antigas',async()=>{
  await owner('staff',{task:'create',name:'Segundo',email:'segundo@example.invalid',role:'Administrador',confirmAdmin:true})
  await owner('staff',{task:'role',email,role:'Administrador',confirmAdmin:true},409)
 })
-test('funcionário cadastra fornecedor e recebe por código sem consultar dívidas ou movimentações',async()=>{
+test('funcionário registra dinheiro sem consultar dívidas e administrador confere sem duplicar',async()=>{
  const {owner,add}=await init(),op=await add('Estoque'),p=uuid(),f=uuid()
  await owner('write',{command:{id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:4999}})
  const {supplierCode,data}=await op('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'1234',city:'Cidade'}})
@@ -381,20 +381,41 @@ test('funcionário cadastra fornecedor e recebe por código sem consultar dívid
  await op('write',{command:{...move(1),supplierCode:supplierCode==='FFFFFFFF'?'AAAAAAAA':'FFFFFFFF'}},400)
  a.equal((await owner('read')).data.suppliers[0].code,supplierCode)
  const sale={...move(-1),reason:'Venda',credit:{customer:'Cliente privado',amount:9000,date:'2026-01-01'}}
- const {receiptCode:code,seq}=await op('write',{command:sale})
- a.match(code,/^[A-F0-9]{12}$/)
- a.equal((await owner('read')).data.events.at(-1).receiptCode,code)
- const payment={kind:'payments',id:uuid(),code,seq,amount:2000}
- await op('write',{command:{...payment,amount:9100}},409)
- await op('write',{command:payment})
- await op('write',{command:{...payment,id:uuid()}},409)
+ const created=await op('write',{command:sale})
+ a.equal(created.receiptCode,undefined)
+ a.equal((await owner('read')).data.events.at(-1).receiptCode,undefined)
+ const payment={kind:'receipts',id:uuid(),payer:'Quem pagou',amount:10000,operator:'Falso',sale:sale.id}
+ await op('write',{command:{...payment,payer:'  '}},400)
+ await op('write',{command:{...payment,amount:0}},400)
+ const registered=await op('write',{command:payment})
+ await op('write',{command:payment},409)
+ const other=await op('write',{command:{kind:'receipts',id:uuid(),payer:sale.credit.customer,amount:100}})
+ a.deepEqual(other.data,registered.data)
  const view=await op('read')
  a.equal(balance(view.data),300)
  a.deepEqual(Object.keys(view.data.events[0]).sort(),['g','l','sign'])
- for(const privateValue of [f,supplierCode,'Fazenda','Cidade',code,sale.id,sale.credit.customer,'operator','payments','price','phone','cost','audit','batch'])a.ok(!JSON.stringify(view).includes(privateValue))
- await op('write',{command:{...payment,id:uuid(),seq:view.seq,amount:7000}})
+ for(const result of [registered,other,view]){
+  for(const privateValue of [f,supplierCode,'Fazenda','Cidade',payment.payer,payment.id,sale.id,sale.credit.customer,'operator','receipts','payments','price','phone','cost','audit','batch'])a.ok(!JSON.stringify(result).includes(privateValue))
+ }
+ const before=(await owner('read')).data
+ a.equal(before.payments.length,0)
+ a.equal(before.receipts.length,2)
+ a.equal(before.receipts[0].operator,'Estoque')
+ a.equal(before.receipts[0].payer,payment.payer)
+ a.equal(before.receipts[0].sale,undefined)
+ const allocation={kind:'payments',source:payment.id,id:uuid(),unassigned:10000,sale:sale.id,expected:9000,amount:9000}
+ await op('write',{command:allocation},403)
+ await owner('write',{command:{...allocation,amount:9001}},400)
+ await owner('write',{command:allocation})
+ const rest={...allocation,id:uuid(),sale:null,amount:1000}
+ await owner('write',{command:rest},409)
+ await owner('write',{command:{...rest,unassigned:1000}})
+ await owner('write',{command:{...rest,id:uuid(),unassigned:1000}},409)
+ const after=await op('write',{command:{kind:'receipts',id:uuid(),payer:sale.credit.customer,amount:555}})
+ a.deepEqual(after.data,registered.data)
  const adminData=(await owner('read')).data
- a.deepEqual(adminData.payments.map(r=>r.amount),[2000,7000])
+ a.deepEqual(adminData.payments.map(r=>r.amount),[9000,1000])
+ a.equal(adminData.payments[1].sale,null)
  a.equal(balance(adminData),300)
 })
 test('fornecedor anterior à mudança continua disponível só para administrador e pesagem por código',async()=>{

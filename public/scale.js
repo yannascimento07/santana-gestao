@@ -77,11 +77,7 @@ async function save(ev){
   $('#gross').value=''
   saving=false
   go(c.credit&&admin()?7:2)
-  if(c.credit){
-   popup('Venda fiada registrada',`<p>Guarde o código e entregue ao cliente para os próximos pagamentos.</p><div class="notice"><strong style="font-size:1.4rem;letter-spacing:.08em">${esc(c.receiptCode)}</strong></div><button class="primary wide" onclick="modal.close()">Concluir</button>`)
-   return
-  }
-  toast(c.sign===1?'Entrada registrada · '+c.l:'Saída registrada · '+kg(sum(c.batch,b=>b.g)))
+  toast(c.credit?'Venda fiada registrada.':c.sign===1?'Entrada registrada · '+c.l:'Saída registrada · '+kg(sum(c.batch,b=>b.g)))
  }catch(e){toast(e.message,true)}
  finally{saving=false;if($('.station')){$('.station').inert=false;updateScale()}}
 }

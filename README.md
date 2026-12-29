@@ -13,7 +13,7 @@ Sistema de teste para uma distribuidora de laticínios. A página de entrada é 
 | Perfil | Acesso |
 | --- | --- |
 | Administrador | Custos, catálogo, fornecedores, equipe, auditoria e movimentações |
-| Vendedor / Estoque | Pesagem, entradas, saídas, saldos, consulta de produtos, cadastro de fornecedores, venda fiada e recebimento por código |
+| Vendedor / Estoque | Pesagem, entradas, saídas, saldos, consulta de produtos, cadastro de fornecedores, venda fiada e recebimento por nome e valor |
 
 Há duas vagas de administrador, incluindo o proprietário. Apenas o proprietário concede a segunda. Contas antigas de Estoque ou Vendedor passam a usar o perfil único, sem mudança de senha ou desbloqueio. O perfil Financeiro foi desativado. Histórico de movimentações, custos, preços cadastrados, dívidas e pagamentos anteriores são exclusivos da administração.
 
@@ -55,7 +55,9 @@ A exclusão remove a conta e as sessões. O histórico de operações, os nomes 
 
 ## Recebimento pelo funcionário
 
-Ao confirmar o fiado, anote o código de 12 caracteres e entregue ao cliente. O administrador também encontra o código em **Fiados**. Para lançar um pagamento parcial ou total, abra **Registrar recebimento**, informe o código e o valor recebido agora e confirme. O funcionário não vê a dívida nem o saldo. Se faltar o código ou houver dúvida sobre o lançamento, peça ao administrador para conferir antes de repetir.
+Em **Registrar recebimento**, preencha quem pagou e quanto pagou. Toque em **Registrar recebimento** uma vez. A confirmação é igual para todos, mesmo quando não existe dívida. O sistema registra a data, a hora e o funcionário. O funcionário não vê saldos, quitações nem pagamentos anteriores.
+
+Em **Fiados → Recebimentos da equipe**, o administrador escolhe **Conferir** e vincula o valor à venda correta ou seleciona **Sem vínculo com fiado**. Se o dinheiro cobrir várias vendas, confira uma parte por vez. Somente o valor vinculado reduz a dívida. Para o dinheiro já registrado pela equipe, evite usar o botão **Receber** da venda, que registra um pagamento novo.
 
 ## Cadastro de fornecedores sem consulta
 
