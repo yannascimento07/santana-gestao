@@ -456,3 +456,49 @@ test('entrada por nome e venda de 10 kg sem fornecedor, com preço e total no hi
  await op('write',{command:{...move(-1,500),unitPrice:3299}})
  a.equal((await owner('read')).data.events.at(-1).saleTotal,1650)
 })
+
+test('pagamentos de despesas restritos ao administrador, persistidos sem duplicar',async()=>{
+ const {owner,add}=await init(),staff=await add('Estoque')
+ const expense={kind:'expenses',id:uuid(),category:'Frete',amount:2450,date:'2026-01-10',description:'Entrega de teste',operator:'Outro'}
+ await staff('write',{command:expense},403)
+ for(const invalid of [{amount:0},{amount:1.5},{category:'Inválida'},{date:'2026-02-31'},{date:'2999-01-01'},{description:' '}]){
+  await owner('write',{command:{...expense,...invalid}},400)
+ }
+ await owner('write',{command:expense})
+ await owner('write',{command:expense},409)
+ const s=(await owner('read')).data
+ a.equal(s.expenses.length,1)
+ a.equal(s.expenses[0].amount,2450)
+ a.equal(s.expenses[0].operator,'Proprietário')
+ a.equal(balance(s),0)
+ const view=(await staff('read')).data
+ a.equal(view.expenses,undefined)
+ a.ok(!JSON.stringify(view).includes(expense.description))
+})
+
+test('caixa, lucro por lote, fiado parcial, recebimento conferido e períodos locais',()=>{
+ const summary=runInNewContext(['core','finance'].map(n=>readFileSync('public/'+n+'.js','utf8')).join('\n')+'\nfinanceSummary',{sum:(list,fn)=>list.reduce((n,x)=>n+fn(x),0)})
+ const time=Date.parse('2026-03-01T03:10:00Z'),date='2026-03-01'
+ const s={products:[{id:'p',name:'Queijo'}],lots:[{id:'a',cost:2000,p:'p'},{id:'b',cost:2500,p:'p'}],
+ events:[{sign:1,time,g:20000},{sign:-1,time,reason:'Venda',l:'a',saleTotal:35000,credit:{amount:15000,date},allocations:[{l:'a',g:6000},{l:'b',g:4000}]},
+ {sign:-1,time:time-3600000,reason:'Venda',l:'b',saleTotal:3000,g:1000}],
+ receipts:[{id:'r',time,amount:3000,payer:'Teste'}],
+ payments:[{time,amount:2000,source:'r',sale:'v'},{time,amount:1000,source:'r',sale:null},{time,amount:1000,sale:'v'}],
+ expenses:[{date,amount:11000,category:'Mercadorias'},{date,amount:2500,category:'Frete'},{date,amount:1000,category:'Outras retiradas'}]}
+ const f=summary(s,'month',time)
+ a.equal(f.incoming,24000)
+ a.equal(f.outgoing,14500)
+ a.equal(f.net,9500)
+ a.equal(f.cost,22000)
+ a.equal(f.result,10500)
+ a.equal(f.entries.reduce((total,x)=>total+x.amount,0),f.net)
+ a.equal(summary(s,'previous',time).result,500)
+ a.equal(summary(s,'today',time).incoming,24000)
+ a.equal(summary(s,'all',time).result,11000)
+ s.lots[0].cost=null
+ a.equal(summary(s,'month',time).result,null)
+ a.equal(summary(s,'month',time).incoming,24000)
+ delete s.events[1].saleTotal
+ a.equal(summary(s,'month',time).missingPrice,1)
+ a.equal(summary(s,'month',time).result,null)
+})

@@ -78,7 +78,7 @@ function recordPayment(){
   S=await transaction({kind:'receipts',id:paymentId,payer,amount})
   modal.close()
   if(page===1&&$('#gross'))updateScale()
-  else render()
+  else go(1)
   toast('Recebimento registrado.')
  })
 }

@@ -136,3 +136,24 @@ dialog .removeStaff:hover{background:#ffe0e3}
 #supplierResults button{display:block;width:100%;text-align:left;padding:12px;color:#123baf;overflow-wrap:anywhere}
 #supplierResults button:hover,#supplierResults button:focus{background:#e3edff}
 #saleTotal{font-size:1.2rem;color:#05603c}
+.finance{margin-bottom:20px}
+.finance>.line,.financeTools{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.financeTools select{width:auto;margin:0}
+.financeTools button{font-size:14px}
+.figures,.breakdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.figure{border-radius:12px;padding:16px;background:var(--shade);color:var(--ink);font-weight:600;font-size:14px}
+.figure strong{display:block;margin:8px 0;font-size:clamp(19px,1.6vw,27px);letter-spacing:-.04em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.figure small{color:inherit;font-weight:400;line-height:1.4}
+.cashIn{--shade:#e5f8ee;--ink:#08623f}
+.cashOut{--shade:#fff0ef;--ink:#a0222e}
+.cashNet{--shade:#edf3ff;--ink:#123da9}
+.cashProfit{--shade:#081768;--ink:white}
+.finance summary{color:#123da9;cursor:pointer;font-weight:600;padding:6px 0}
+.breakdown{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.breakdown p{display:flex;justify-content:space-between;gap:10px;margin:10px 0}
+.finance b{white-space:nowrap}
+.statement{max-height:360px;overflow:auto}
+.statement .entry div{overflow-wrap:anywhere;min-width:0}
+@media(max-width:1100px){.figures{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.financeTools,.financeTools>*{width:100%}.financeTools select{width:100%}.finance .figure{padding:12px}.figures{gap:8px}.breakdown{grid-template-columns:1fr}.statement .line{flex-wrap:wrap}}
+@media(max-width:365px){.figures{grid-template-columns:1fr}}

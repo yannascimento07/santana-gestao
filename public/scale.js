@@ -127,7 +127,7 @@ async function save(ev){
   batch=[]
   $('#gross').value=''
   saving=false
-  go(c.credit&&admin()?7:2)
+  go(admin()?(c.credit?7:2):1)
   toast(c.credit?'Venda fiada registrada.':c.sign===1?'Entrada registrada · '+c.l:'Saída registrada · '+kg(sum(c.batch,b=>b.g)))
  }catch(e){toast(e.message,true)}
  finally{saving=false;if($('.station')){$('.station').inert=false;updateScale()}}

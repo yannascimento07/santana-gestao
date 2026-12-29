@@ -19,10 +19,10 @@ function go(n){
  batch=[];page=n;render();window.scrollTo(0,0)
 }
 function render(){
- if(!allowed(page))page=2
+ if(!allowed(page))page=admin()?0:1
  $('aside').innerHTML=`<div class="brand"><img src="/santana-leite.webp" alt="Laticínios Santana"><button class="mobile" aria-label="Fechar menu" onclick="$('aside').classList.remove('open')">${ico('X')}</button></div>${pages.map((p,i)=>!allowed(i)?"":[i===0?'<label>OPERAÇÃO</label>':i===7?'<label>RECEBIMENTOS</label>':i===4?'<label>CADASTROS</label>':'',`<button class="${i===page?'on':''}" onclick="go(${i})">${ico(symbols[i])}${p}</button>`].join('')).join('')}${me.role===staffRole?`<button onclick="register()">${ico('Truck')} Novo fornecedor</button><button onclick="recordPayment()">${ico('Receipt')} Registrar recebimento</button>`:''}<div class="foot"><div class="row">${ico('HardDrive')}<div>Banco compartilhado<small id="sync">Sincronização ativa</small></div></div><button onclick="account()">${esc(me.name)} · ${me.role}</button><button onclick="logout()">Sair da conta</button></div>`
  $('header').innerHTML=`<div class="row"><button class="mobile" aria-label="Menu" onclick="$('aside').classList.add('open')">${ico('Menu')}</button><span class="mobile miniLogo"><img src="/santana-leite.webp" alt="Laticínios Santana"></span><b>Santana Gestão</b><small class="desktop">Itabaiana, SE</small></div><div class="row"><span class="demo">Teste</span><button class="avatar" onclick="account()" title="Minha conta" aria-label="Minha conta">${esc(me.name.slice(0,2).toUpperCase())}</button></div>`
- let subtitles=['Acompanhe o estoque e as movimentações da câmara fria.','Use apenas dados fictícios. Nenhum equipamento físico conectado.',admin()?'Saldos por fornecedor e lote na câmara fria.':'Saldos por lote na câmara fria.','Consulte os registros e clique em Detalhes para ver cada pesagem.','Produtos e variações do catálogo.','Origem das mercadorias e volume recebido.','Gerencie acessos e consulte a atividade da equipe.','Acompanhe as vendas a prazo e registre os pagamentos.']
+ let subtitles=['Acompanhe estoque, caixa e resultado das vendas.','Use apenas dados fictícios. Nenhum equipamento físico conectado.',admin()?'Saldos por fornecedor e lote na câmara fria.':'Saldos por lote na câmara fria.','Consulte os registros e clique em Detalhes para ver cada pesagem.','Produtos e variações do catálogo.','Origem das mercadorias e volume recebido.','Gerencie acessos e consulte a atividade da equipe.','Acompanhe as vendas a prazo e registre os pagamentos.']
  $('section').innerHTML=`<div class="title"><div><h1>${pages[page]}</h1><p>${subtitles[page]}</p></div>${page===1||page===7||(!admin()&&page===4)?'':`<button class="primary" onclick="${page===6?'editUser()':page>=4?'register()':'go(1)'}">${ico('Plus')}${page===6?'Novo funcionário':page===4?'Novo produto':page===5?'Novo fornecedor':'Nova pesagem'}</button>`}</div>`
  if(page===7&&admin()){showCredits();return}
  if(page===6){$('section').insertAdjacentHTML('beforeend',team());return}
@@ -43,6 +43,7 @@ function dashboard(){
  let colors=['#164ada','#08a24d','#64bdf9','#ffc931','#081467'],n=0
  let stops=groups.map(([,v],i)=>`${colors[i]} ${n}% ${n+=100*v/stock}%`).join(',')
  return `<div class="cards">${metrics.map(([title,k,g,label],i)=>`<article><div class="line">${title}<span class="ico ${i===2?'out':''}">${ico(k)}</span></div><strong>${g==null?active.length:fmt(g/1000)+' <em>kg</em>'}</strong><small>${label}</small></article>`).join('')}</div>
+ ${admin()?financePanel():''}
  <div class="grid"><article><div class="line"><h2>Fluxo de estoque</h2><small>${ico('CalendarDays')} Últimos 7 dias</small></div><div class="legend"><span><i class="dot"></i>Entradas</span><span><i class="dot" style="--color:#ffbe23"></i>Saídas</span>kg</div>
  <div class="chart">${[0,1,2,3,4].map(i=>`<div class="tick" style="bottom:${i*25}%"><span>${max*i/4000}</span></div>`).join('')}${data.map((a,i)=>`<div class="bar" title="Entradas ${kg(a[0])} • Saídas ${kg(a[1])}">${a.map(v=>`<i style="height:${100*v/max}%"></i>`).join('')}<small>${i===6?'Hoje':date(days[i],{day:'2-digit',month:'2-digit'})}</small></div>`).join('')}</div></article>
  <article><h2>Estoque por produto</h2><div class="distribution"><div class="ring" style="background:conic-gradient(${stops||'#eee,#eee'})"><div><b>${fmt(stock/1000)}</b><small>kg</small></div></div><div class="keys">${groups.map(([label,v],i)=>`<div class="line"><span><i class="dot" style="--color:${colors[i]}"></i>${label}</span><b>${fmt(v*100/stock,0)}%</b></div>`).join('')}</div></div></article></div>${historyTable(true)}`
@@ -90,6 +91,7 @@ function register(){
  const command={...o,id:id(),kind:isP?'products':'suppliers'}
  S=await transaction(command)
  modal.close()
+ if(!admin()&&page!==1)go(1)
  if(page===1||!admin()){
   if(page===1&&$('#supplierName'))chooseSupplier(command)
   toast('Fornecedor cadastrado.')

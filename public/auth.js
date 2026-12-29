@@ -66,7 +66,7 @@ async function start(){
 }
 async function enter(){
  S=await transaction()
- page=allowed(0)?0:2
+ page=admin()?0:1
  render();document.body.classList.remove('locked');$('#gate').innerHTML=''
 }
 async function logout(){
