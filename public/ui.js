@@ -3,8 +3,9 @@ const ico=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cu
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const fmt=(v,n=1)=>v.toLocaleString('pt-BR',{minimumFractionDigits:n,maximumFractionDigits:n}),kg=g=>fmt(g/1000)+' kg',money=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 const date=(t,opts={dateStyle:'short',timeStyle:'short'})=>new Date(t).toLocaleString('pt-BR',{timeZone:'America/Maceio',...opts})
-const pages=['Visão geral','Estação de pesagem','Estoque','Movimentações','Produtos','Fornecedores','Funcionários']
-const symbols=['LayoutDashboard','Weight','Boxes','History','Package','Truck','ClipboardList']
+const pages=['Visão geral','Estação de pesagem','Estoque','Movimentações','Produtos','Fornecedores','Funcionários','Fiados']
+icons.Receipt='<path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h4"/>'
+const symbols=['LayoutDashboard','Weight','Boxes','History','Package','Truck','ClipboardList','Receipt']
 const product=l=>S.products.find(p=>p.id===l.p),supplier=l=>S.suppliers.find(f=>f.id===l.f),lot=e=>S.lots.find(l=>l.id===e.l),name=p=>esc(p.name)+(p.variant?' • '+esc(p.variant):'')
 const sum=(a,fn)=>a.reduce((t,x)=>t+fn(x),0)
 let S,page=0,timer
@@ -18,10 +19,11 @@ function go(n){
  batch=[];page=n;render();window.scrollTo(0,0)
 }
 function render(){
- $('aside').innerHTML=`<div class="brand"><img src="/santana-leite.webp" alt="Laticínios Santana"><button class="mobile" aria-label="Fechar menu" onclick="$('aside').classList.remove('open')">${ico('X')}</button></div>${pages.map((p,i)=>!allowed(i)?"":[i===0?'<label>OPERAÇÃO</label>':i===4?'<label>CADASTROS</label>':'',`<button class="${i===page?'on':''}" onclick="go(${i})">${ico(symbols[i])}${p}</button>`].join('')).join('')}<div class="foot"><div class="row">${ico('HardDrive')}<div>Banco compartilhado<small id="sync">Sincronização ativa</small></div></div><button onclick="account()">${esc(me.name)} · ${me.role}</button><button onclick="logout()">Sair da conta</button></div>`
+ $('aside').innerHTML=`<div class="brand"><img src="/santana-leite.webp" alt="Laticínios Santana"><button class="mobile" aria-label="Fechar menu" onclick="$('aside').classList.remove('open')">${ico('X')}</button></div>${pages.map((p,i)=>!allowed(i)?"":[i===0?'<label>OPERAÇÃO</label>':i===7?'<label>RECEBIMENTOS</label>':i===4?'<label>CADASTROS</label>':'',`<button class="${i===page?'on':''}" onclick="go(${i})">${ico(symbols[i])}${p}</button>`].join('')).join('')}<div class="foot"><div class="row">${ico('HardDrive')}<div>Banco compartilhado<small id="sync">Sincronização ativa</small></div></div><button onclick="account()">${esc(me.name)} · ${me.role}</button><button onclick="logout()">Sair da conta</button></div>`
  $('header').innerHTML=`<div class="row"><button class="mobile" aria-label="Menu" onclick="$('aside').classList.add('open')">${ico('Menu')}</button><span class="mobile miniLogo"><img src="/santana-leite.webp" alt="Laticínios Santana"></span><b>Santana Gestão</b><small class="desktop">Itabaiana, SE</small></div><div class="row"><span class="demo">Teste</span><button class="avatar" onclick="account()" title="Minha conta" aria-label="Minha conta">${esc(me.name.slice(0,2).toUpperCase())}</button></div>`
- let subtitles=['Acompanhe o estoque e as movimentações da câmara fria.','Use apenas dados fictícios. Nenhum equipamento físico conectado.','Saldos por fornecedor e lote na câmara fria.','Consulte os registros e clique em Detalhes para ver cada pesagem.','Produtos e variações do catálogo.','Origem das mercadorias e volume recebido.','Gerencie acessos e consulte a atividade da equipe.']
- $('section').innerHTML=`<div class="title"><div><h1>${pages[page]}</h1><p>${subtitles[page]}</p></div>${page===1||(!admin()&&(page>=4||!canWeigh()))?'':`<button class="primary" onclick="${page===6?'editUser()':page>=4?'register()':'go(1)'}">${ico('Plus')}${page===6?'Novo funcionário':page===4?'Novo produto':page===5?'Novo fornecedor':'Nova pesagem'}</button>`}</div>`
+ let subtitles=['Acompanhe o estoque e as movimentações da câmara fria.','Use apenas dados fictícios. Nenhum equipamento físico conectado.','Saldos por fornecedor e lote na câmara fria.','Consulte os registros e clique em Detalhes para ver cada pesagem.','Produtos e variações do catálogo.','Origem das mercadorias e volume recebido.','Gerencie acessos e consulte a atividade da equipe.','Acompanhe as vendas a prazo e registre os pagamentos.']
+ $('section').innerHTML=`<div class="title"><div><h1>${pages[page]}</h1><p>${subtitles[page]}</p></div>${page===1||page===7||(!admin()&&(page>=4||!canWeigh()))?'':`<button class="primary" onclick="${page===6?'editUser()':page>=4?'register()':'go(1)'}">${ico('Plus')}${page===6?'Novo funcionário':page===4?'Novo produto':page===5?'Novo fornecedor':'Nova pesagem'}</button>`}</div>`
+ if(page===7&&admin()){showCredits();return}
  if(page===6){$('section').insertAdjacentHTML('beforeend',team());return}
  if(page===1&&(!S.products.length||!S.suppliers.length)){
  $('section').insertAdjacentHTML('beforeend','<article><h2>Antes da primeira pesagem</h2><p>O administrador precisa cadastrar pelo menos um produto e um fornecedor.</p></article>');return
@@ -52,13 +54,13 @@ function historyTable(short=false){
  let events=S.events.slice().reverse()
  return table(short?'Últimas movimentações':'Histórico completo',['Data e hora','Tipo','Produto','Lote','Fornecedor','Peso',...(short?[]:['Origem do peso','Finalidade','Registro'])],events.slice(0,short?5:events.length).map(e=>{
  let l=lot(e),plus=e.sign>0
- return [date(e.time),`<span class="tag ${plus?'in':'out'}">${ico(plus?'ArrowDownLeft':'ArrowUpRight')}${plus?'Entrada':'Saída'}</span>`,name(product(l)),e.allocations?.length>1?e.allocations.length+' lotes':l.id,esc(supplier(l).name),`<b class="${plus?'positive':'negative'}">${plus?'+':'−'}${kg(e.g)}</b>`,...(short?[]:[e.batch[0].mode,esc(e.reason),`<button class="link" onclick="detail('${e.id}')">Detalhes</button>`])]
+ return [date(e.time),`<span class="tag ${plus?'in':'out'}">${ico(plus?'ArrowDownLeft':'ArrowUpRight')}${plus?'Entrada':'Saída'}</span>`,name(product(l)),e.allocations?.length>1?e.allocations.length+' lotes':l.id,esc(supplier(l).name),`<b class="${plus?'positive':'negative'}">${plus?'+':'−'}${kg(e.g)}</b>`,...(short?[]:[e.batch[0].mode,e.credit?"Venda fiada":esc(e.reason),`<button class="link" onclick="detail('${e.id}')">Detalhes</button>`])]
  }),short)
 }
 function popup(title,html){modal.innerHTML=`<div class="line"><h2>${title}</h2><button aria-label="Fechar" onclick="modal.close()">${ico('X')}</button></div>${html}`;modal.showModal()}
 function detail(key){
  let e=S.events.find(x=>x.id===key),l=lot(e)
- popup((e.allocations?.length>1?'Saída de vários lotes':l.id)+' • '+name(product(l)),`<p>${esc(supplier(l).name)} • ${date(e.time)}</p><div class="notice">${e.sign>0?'Entrada':'Saída'} • ${esc(e.reason)} • ${kg(e.g)}<br>${esc(e.operator)} • ${e.place}<br>${esc(e.note)}</div>${(e.allocations||[]).map(a=>`<p>${a.l} · ${kg(a.g)}</p>`).join('')}${e.batch.map(r=>`<div class="entry">${r.mode} • ${date(r.time)}<br>Bruto ${kg(r.gross)} • Tara ${kg(r.tare)} • Líquido ${kg(r.g)}</div>`).join('')}<p>${e.id}</p>`)
+ popup((e.allocations?.length>1?'Saída de vários lotes':l.id)+' • '+name(product(l)),`<p>${esc(supplier(l).name)} • ${date(e.time)}</p><div class="notice">${e.sign>0?'Entrada':'Saída'} • ${esc(e.reason)} • ${kg(e.g)}<br>${esc(e.operator)} • ${e.place}<br>${esc(e.note)}</div>${e.credit?`<p>Fiado · ${esc(e.credit.customer)} · ${money(e.credit.amount)}</p>`:""}${(e.allocations||[]).map(a=>`<p>${a.l} · ${kg(a.g)}</p>`).join('')}${e.batch.map(r=>`<div class="entry">${r.mode} • ${date(r.time)}<br>Bruto ${kg(r.gross)} • Tara ${kg(r.tare)} • Líquido ${kg(r.g)}</div>`).join('')}<p>${e.id}</p>`)
 }
 function sortedLots(){return S.lots.slice().sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||a.date-b.date)}
 function catalog(){

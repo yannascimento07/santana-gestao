@@ -1,4 +1,4 @@
-# Santana Gestão 0.7 • Pesagem simplificada
+# Santana Gestão 0.8 • Vendas fiadas
 
 Sistema de teste para uma distribuidora de laticínios. A página de entrada é pública. As consultas e alterações de dados exigem login e senha do Santana Gestão. Não é preciso ter conta ChatGPT. Use dados fictícios no estoque durante os testes.
 
@@ -40,3 +40,9 @@ Digite o peso bruto em kg. A tara é sempre zero. Use múltiplos de 100 g até 3
 Escolha **Entrada** ou **Saída**, o produto e o fornecedor. Na saída, o sistema desconta dos lotes dessa combinação por validade mais próxima e depois por ordem de entrada. Lotes sem validade ficam por último. Consulte a divisão em **Movimentações → Detalhes**.
 
 Apenas administradores consultam e informam custos. Quando o perfil Estoque registra uma entrada, o administrador completa o valor em **Estoque → Informar custo**. O painel indica a pendência enquanto houver saldo sem custo. Só o proprietário pode convidar outro administrador ou mudar o acesso dele.
+
+## Vendas fiadas
+
+Em **Estação de pesagem → Saída**, marque **Fiado**. Digite o nome do cliente, o valor total que falta receber por essa saída e a data da venda. O vencimento é opcional. A confirmação registra a dívida e desconta o estoque juntos. Para uma compra com vários produtos, informe em cada saída apenas o valor correspondente àquele produto.
+
+Quem registra a saída pode informar o fiado. Somente administradores consultam a lista de clientes e registram pagamentos. Em **Fiados**, procure pelo nome, clique em **Receber** e informe quanto recebeu agora. O sistema mantém o saldo restante e guarda a data, a hora e o responsável pelo recebimento. Quando o saldo chegar a zero, consulte o histórico no filtro **Quitadas**. O recebimento não altera o estoque.

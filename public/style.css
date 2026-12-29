@@ -105,3 +105,17 @@ aside .on{background:linear-gradient(110deg,#1544cd,#105bf5);box-shadow:inset 3p
 .station #warn:empty{display:none}
 .station #save{margin-top:12px}
 .station #capture{padding:4px 0}
+.station label.onCredit{display:flex;align-items:center;gap:10px;background:#eef4ff;padding:14px;border-radius:12px;cursor:pointer}
+.onCredit input{margin:0;width:20px;height:20px;accent-color:#123cc4}
+.onCredit span{margin-left:auto;font-weight:400;color:#42557a}
+#creditFields{border:0;min-width:0;margin:0;padding:0}
+.totals article{color:#516081}
+.totals article:first-child{background:linear-gradient(125deg,#04094e,#103aab);color:white}
+.totals strong{display:block;font-size:clamp(22px,3vw,34px);margin:8px 0;overflow-wrap:anywhere}
+.credits select{width:auto;margin:0}
+.credits .line{flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.sale{display:grid;align-items:center;grid-template-columns:1fr auto 130px;gap:20px;border-top:1px solid #e3eaf6;padding:18px 0;overflow-wrap:anywhere}
+.sale b{display:block;margin:6px 0;font-size:16px}
+.sale small{margin-top:5px}
+.credits #sales{margin-top:16px}
+@media(max-width:700px){.sale{grid-template-columns:1fr auto;gap:8px}.sale button{grid-column:1/-1}.sale div:nth-child(2){text-align:right}}

@@ -257,3 +257,41 @@ test('segundo administrador, custos e saída automática em dois lotes',async()=
  await owner('staff',{...request,task:'block'})
  await second('read',{},401)
 })
+test('fiado e baixa atômicos, recebimentos parciais, quitação e privacidade',async()=>{
+ const {owner,add}=await init(),op=await add('Estoque'),fin=await add('Financeiro'),seller=await add('Vendedor')
+ const p=uuid(),f=uuid()
+ const write=(command,status=200)=>owner('write',{command},status)
+ await write({id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:0})
+ await write({id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'})
+ const move=(sign,gross)=>({id:uuid(),sign,p,f,batch:[{gross,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]})
+ await write({...move(1,5000),cost:1500})
+ const credit={customer:'Cliente Teste',amount:8999,date:'2026-01-01',due:'2026-01-10'}
+ const sale={...move(-1,2000),reason:'Venda',credit}
+ for(const invalid of [{customer:'  '},{amount:0},{amount:1.2},{date:'2026-02-30'},{due:'2025-12-31'},{date:'2999-01-01'}]){
+  await write({...sale,credit:{...credit,...invalid}},400)
+ }
+ await write({...sale,sign:1,reason:'Compra',cost:100},400)
+ await write({...sale,...move(-1,6000)},409)
+ a.equal((await owner('read')).data.events.length,1)
+ await op('write',{command:sale})
+ await write(sale,409)
+ const payment={id:uuid(),kind:'payments',amount:3999,expected:8999,sale:sale.id}
+ await op('write',{command:payment},403)
+ await write({...payment,amount:9000},400)
+ await write({...payment,amount:-1},400)
+ const results=await Promise.allSettled([write(payment),write({...payment,id:uuid()})])
+ a.equal(results.filter(r=>r.status==='fulfilled').length,1)
+ await write(payment,409)
+ const rest={...payment,id:uuid(),amount:5000,expected:5000}
+ await write(rest)
+ await write({...rest,id:uuid()},409)
+ const s=(await owner('read')).data
+ a.deepEqual(s.events[1].credit,credit)
+ a.deepEqual(s.payments.map(r=>r.amount),[3999,5000])
+ a.equal(balance(s),3000)
+ for(const user of [op,fin,seller]){
+  const {data}=await user('read')
+  a.equal(data.payments,undefined)
+  a.ok(!JSON.stringify(data).includes(credit.customer))
+ }
+})

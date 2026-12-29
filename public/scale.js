@@ -16,10 +16,23 @@ function station(){
  $('#movement').onsubmit=save
 }
 function fields(sign){
- if(saving)return
+ if(saving||($('#fields').childElementCount&&direction===sign))return
  direction=sign
  document.querySelectorAll('.directions button').forEach((b,i)=>b.setAttribute('aria-pressed',sign===(i?-1:1)))
- $('#fields').innerHTML=admin()&&sign===1?field('Custo (R$/kg)','cost',true,'number','min="0" max="100000" step=".01" inputmode="decimal"'):''
+ $('#fields').innerHTML=admin()&&sign===1?field('Custo (R$/kg)','cost',true,'number','min="0" max="100000" step=".01" inputmode="decimal"'):sign===-1?`
+ <label class="onCredit"><input id="fiado" type="checkbox" onchange="toggleCreditFields()"> Fiado <span>Receber depois</span></label>
+ <fieldset id="creditFields" hidden disabled>
+ ${field('Nome do cliente','customer',true,'text','autocomplete="off"')}
+ ${field('Valor a receber (R$)','amount',true,'number','min=".01" step=".01" max="100000000" inputmode="decimal"')}
+ ${field('Data da venda','sold',true,'date',`value="${day(Date.now())}" max="${day(Date.now())}" onchange="toggleCreditFields()"`)}
+ ${field('Vencimento (opcional)','due',false,'date')}
+ </fieldset>`:''
+ updateScale()
+}
+function toggleCreditFields(){
+ const enabled=$('#fiado').checked
+ $('#creditFields').hidden=$('#creditFields').disabled=!enabled
+ $('#due').min=$('#sold').value
  updateScale()
 }
 function reading(){
@@ -34,7 +47,7 @@ function updateScale(){
  const available=direction===-1?sum(lotsFor(S,$('#prod').value,$('#supplier').value),a=>a.g):Infinity
  const invalid=input.validity.badInput||(input.value!==''&&!valid)
  $('#warn').textContent=invalid?'Use um peso positivo em intervalos de 0,1 kg, até 300 kg.':direction===1?'':(total>available?'Saldo insuficiente. ':'')+'Disponível · '+kg(available)
- $('#save').textContent=(direction===1?'Confirmar entrada':'Confirmar saída')+(total?' · '+kg(total):'')
+ $('#save').textContent=(direction===1?'Confirmar entrada':$('#fiado')?.checked?'Confirmar fiado':'Confirmar saída')+(total?' · '+kg(total):'')
  $('#save').disabled=saving||invalid||!total||total>available||(batch.length>=100&&valid)
  input.disabled=batch.length>=100
 }
@@ -52,6 +65,10 @@ async function save(ev){
  const c={id:id(),sign:direction,p:$('#prod').value,f:$('#supplier').value,batch:batch.slice()}
  if($('#gross').value!=='')capture(c.batch,reading())
  if(admin()&&direction===1)c.cost=Math.round($('#cost').valueAsNumber*100)
+ if(direction===-1&&$('#fiado').checked){
+  c.reason='Venda'
+  c.credit={customer:$('#customer').value.trim(),amount:Math.round($('#amount').valueAsNumber*100),date:$('#sold').value,due:$('#due').value}
+ }
  saving=true
  $('.station').inert=true
  try{
@@ -59,8 +76,8 @@ async function save(ev){
   batch=[]
   $('#gross').value=''
   saving=false
-  go(2)
-  toast(c.sign===1?'Entrada registrada · '+c.l:'Saída registrada · '+kg(sum(c.batch,b=>b.g)))
+  go(c.credit&&admin()?7:2)
+  toast(c.credit?'Venda fiada registrada':c.sign===1?'Entrada registrada · '+c.l:'Saída registrada · '+kg(sum(c.batch,b=>b.g)))
  }catch(e){toast(e.message,true)}
  finally{saving=false;if($('.station')){$('.station').inert=false;updateScale()}}
 }

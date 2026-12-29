@@ -132,7 +132,7 @@ async function sync(){
  if(page===1&&$('#gross')){updateScale();toast('Estoque atualizado.')}
  else {
  render()
- document.querySelectorAll('input[type=search]').forEach((x,i)=>{if(filters[i]){x.value=filters[i];filterRows(x)}})
+ document.querySelectorAll('input[type=search]').forEach((x,i)=>{if(filters[i]){x.value=filters[i];x.dispatchEvent(new Event("input"))}})
  }
  }
  if($('#sync'))$('#sync').textContent='Atualizado às '+date(Date.now(),{timeStyle:'short'})
