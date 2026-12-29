@@ -2,7 +2,7 @@ let me,staff=[],audit=[],seq=-1
 const admin=()=>me.role==='Administrador'
 const staffRole='Vendedor / Estoque'
 const canWeigh=()=>admin()||me.role===staffRole
-const allowed=i=>admin()||me.role===staffRole&&[1,2,4,5].includes(i)
+const allowed=i=>admin()||me.role===staffRole&&[1,2,4].includes(i)
 // Quando os cookies estão bloqueados, o acesso dura apenas nesta página.
 let tabSession='',cookieFailed=false
 function rememberTab(value=''){tabSession=value}
@@ -38,6 +38,7 @@ async function api(action,fields={}){
 }
 async function transaction(command){
  const response=await api(command?'write':'read',command?{command}:{})
+ if(command?.kind==='suppliers')command.supplierCode=response.supplierCode
  if(command?.sign===1)command.l=response.entryLot
  if(command?.credit)command.receiptCode=response.receiptCode
  if(response.seq<seq)return S

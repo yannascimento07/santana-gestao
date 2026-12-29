@@ -10,7 +10,7 @@ function station(){
  <article><h2>Movimentação</h2><form id="movement">
  <div class="directions"><button type="button" onclick="fields(1)">${ico('ArrowDownLeft')} Entrada</button><button type="button" onclick="fields(-1)">${ico('ArrowUpRight')} Saída</button></div>
  <label>Produto<select id="prod" onchange="updateScale()">${S.products.map(p=>`<option value="${p.id}">${name(p)}</option>`).join('')}</select></label>
- <label>Fornecedor<select id="supplier" onchange="updateScale()">${S.suppliers.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></label>
+ ${admin()?`<label>Fornecedor<select id="supplier" onchange="updateScale()">${S.suppliers.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></label>`:`<label>Código do fornecedor<input id="supplierCode" required autocomplete="off" autocapitalize="characters" maxlength="8" pattern="[A-Fa-f0-9]{8}" placeholder="8 letras e números"></label>`}
  <div id="fields"></div><p id="warn" role="status"></p><button class="primary wide" id="save"></button></form></article></div>`)
  fields(1)
  $('#movement').onsubmit=save
@@ -44,9 +44,9 @@ function updateScale(){
  $('#display').textContent=kg(valid?g:0)
  $('#capture').disabled=saving||!valid||batch.length>=100
  $('#list').innerHTML=batch.map((b,i)=>`<div class="line entry">${kg(b.g)}<button type="button" aria-label="Excluir peso" onclick="batch.splice(${i},1);updateScale()">${ico('Trash2')}</button></div>`).join('')
- const available=direction===-1?sum(lotsFor(S,$('#prod').value,$('#supplier').value),a=>a.g):Infinity
+ const available=direction===-1&&admin()?sum(lotsFor(S,$('#prod').value,$('#supplier').value),a=>a.g):Infinity
  const invalid=input.validity.badInput||(input.value!==''&&!valid)
- $('#warn').textContent=invalid?'Use um peso positivo em intervalos de 0,1 kg, até 300 kg.':direction===1?'':(total>available?'Saldo insuficiente. ':'')+'Disponível · '+kg(available)
+ $('#warn').textContent=invalid?'Use um peso positivo em intervalos de 0,1 kg, até 300 kg.':direction===1||!admin()?'':(total>available?'Saldo insuficiente. ':'')+'Disponível · '+kg(available)
  $('#save').textContent=(direction===1?'Confirmar entrada':$('#fiado')?.checked?'Confirmar fiado':'Confirmar saída')+(total?' · '+kg(total):'')
  $('#save').disabled=saving||invalid||!total||total>available||(batch.length>=100&&valid)
  input.disabled=batch.length>=100
@@ -62,7 +62,7 @@ function take(){
 async function save(ev){
  ev.preventDefault()
  if(saving||$('#save').disabled)return
- const c={id:id(),sign:direction,p:$('#prod').value,f:$('#supplier').value,batch:batch.slice()}
+ const c={id:id(),sign:direction,p:$('#prod').value,...(admin()?{f:$('#supplier').value}:{supplierCode:$('#supplierCode').value.trim().toUpperCase()}),batch:batch.slice()}
  if($('#gross').value!=='')capture(c.batch,reading())
  if(admin()&&direction===1)c.cost=Math.round($('#cost').valueAsNumber*100)
  if(direction===-1&&$('#fiado').checked){

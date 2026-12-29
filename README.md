@@ -37,7 +37,7 @@ As versões 0.1 a 0.4 trouxeram estoque, pesagem virtual e manual, banco central
 
 Digite o peso bruto em kg. A tara é sempre zero. Use múltiplos de 100 g até 300 kg por pesagem. Para juntar várias leituras, clique em **Somar outra pesagem** entre elas. O último peso digitado já entra na confirmação.
 
-Escolha **Entrada** ou **Saída**, o produto e o fornecedor. Na saída, o sistema desconta dos lotes dessa combinação por validade mais próxima e depois por ordem de entrada. Lotes sem validade ficam por último. Consulte a divisão em **Movimentações → Detalhes**.
+Escolha **Entrada** ou **Saída** e o produto. O administrador escolhe o fornecedor na lista. O funcionário informa o código de 8 caracteres. Na saída, o sistema desconta dos lotes dessa combinação por validade mais próxima e depois por ordem de entrada. Lotes sem validade ficam por último. Consulte a divisão em **Movimentações → Detalhes**.
 
 Apenas administradores consultam e informam custos. Quando o perfil Vendedor / Estoque registra uma entrada, o administrador completa o valor em **Estoque → Informar custo**. O painel indica a pendência enquanto houver saldo sem custo. Só o proprietário pode convidar outro administrador ou mudar o acesso dele.
 
@@ -56,3 +56,7 @@ A exclusão remove a conta e as sessões. O histórico de operações, os nomes 
 ## Recebimento pelo funcionário
 
 Ao confirmar o fiado, anote o código de 12 caracteres e entregue ao cliente. O administrador também encontra o código em **Fiados**. Para lançar um pagamento parcial ou total, abra **Registrar recebimento**, informe o código e o valor recebido agora e confirme. O funcionário não vê a dívida nem o saldo. Se faltar o código ou houver dúvida sobre o lançamento, peça ao administrador para conferir antes de repetir.
+
+## Cadastro de fornecedores sem consulta
+
+Em **Novo fornecedor**, o funcionário cadastra o fornecedor e recebe o código de 8 caracteres para usar na pesagem. Se o cadastro for aberto durante a pesagem, o código preenche o campo vazio. Só administradores podem consultar a lista, os dados e os códigos em **Fornecedores**. O estoque do funcionário não mostra o fornecedor dos lotes.
