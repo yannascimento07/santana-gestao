@@ -295,3 +295,59 @@ test('fiado e baixa atômicos, recebimentos parciais, quitação e privacidade',
   a.ok(!JSON.stringify(data).includes(credit.customer))
  }
 })
+test('excluir exige bloqueio atual e confirmação, preserva estoque e permite novo convite',async()=>{
+ const {db,owner,add}=await init()
+ const op=await add('Estoque'),email='estoque@example.invalid',role='Estoque'
+ const p=uuid(),f=uuid()
+ await owner('write',{command:{id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:0}})
+ await owner('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'}})
+ await op('write',{command:{id:uuid(),sign:1,p,f,batch:[{gross:500,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]}})
+ const request=async()=>{
+  const {uid,version}=(await owner('read')).staff.find(u=>u.email===email)
+  return {task:'delete',email,uid,version,confirmDelete:true}
+ }
+ const edit=task=>owner('staff',{task,email,role})
+ await owner('staff',await request(),409)
+ await op('staff',await request(),403)
+ await edit('block')
+ const stale=await request()
+ await owner('staff',{...stale,confirmDelete:false},400)
+ await edit('enable')
+ await owner('staff',stale,409)
+ await edit('block')
+ await owner('staff',stale,409)
+ const remove=await request()
+ await owner('staff',remove)
+ await owner('staff',remove,409)
+ const after=await owner('read')
+ a.equal(after.staff.length,1)
+ a.equal(after.audit.filter(r=>r.action==='Excluiu funcionário'&&r.target===email).length,1)
+ a.equal(balance(after.data),500)
+ a.equal(after.data.events[0].operator,'Estoque')
+ a.equal(db.prepare('SELECT * FROM sessions WHERE email=?').bind(email).first(),null)
+ a.equal(db.prepare('SELECT * FROM staff WHERE email=?').bind(email).first(),null)
+ a.deepEqual(db.prepare('PRAGMA foreign_key_check').bind().all().results,[])
+ await add(role)
+ await op('read',{},401)
+ await edit('block')
+ await owner('staff',stale,409)
+ await owner('staff',await request())
+})
+test('proprietário protegido e administrador secundário sem poder de excluir outro administrador',async()=>{
+ const {db,owner}=await init()
+ const create=async name=>{
+  const email=name+'@example.invalid',user=client(db,email)
+  const {invite}=await owner('staff',{task:'create',email,role:'Administrador',name,confirmAdmin:true})
+  await user('setup',{invite,password:pwd})
+  return user
+ }
+ const second=await create('segundo')
+ await create('terceiro')
+ const email='terceiro@example.invalid'
+ await owner('staff',{task:'block',email,role:'Administrador'})
+ const {uid,version}=(await owner('read')).staff.find(u=>u.email===email)
+ const remove={task:'delete',uid,version,email,confirmDelete:true,role:'Estoque'}
+ await second('staff',{...remove,email:admin},400)
+ await second('staff',remove,409)
+ await owner('staff',remove)
+})

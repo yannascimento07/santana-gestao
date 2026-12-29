@@ -88,6 +88,18 @@ function editUser(i){
  popup(u?'Gerenciar funcionário':'Novo funcionário',`<form>${u?`<p>${esc(u.name)} • ${esc(u.email)}</p>`:field('Nome','name')+field('E-mail do funcionário','email',true,'email','maxlength="160"')}<label>Perfil<select name="role">${options(u?.role)}</select></label><div class="err" role="alert"></div><button class="primary wide">${u?'Salvar perfil':'Cadastrar funcionário'}</button></form>
  ${u?`<button class="border wide" id="toggleAccess">${u.active?'Bloquear acesso':'Reativar acesso'}</button><button class="border wide" id="requestReset">Gerar novo convite</button><p>As alterações encerram todas as sessões dessa pessoa.</p>`:''}`)
  if(u){
+ if(!u.active){
+  const remove=document.createElement('button')
+  remove.className='wide removeStaff'
+  remove.textContent='Excluir funcionário'
+  remove.onclick=async()=>{
+   if(!confirm('Excluir definitivamente a conta de '+u.name+' ('+u.email+')? O histórico será mantido. Para voltar, a pessoa precisará de um novo convite.'))return
+   remove.disabled=true
+   try{await updateStaff({task:'delete',email:u.email,uid:u.uid,version:u.version,confirmDelete:true})}
+   catch(e){remove.disabled=false;if(modal.open&&remove.isConnected)modal.querySelector('.err').textContent=e.message;else toast(e.message,true)}
+  }
+  $('#toggleAccess').after(remove)
+ }
  $('#toggleAccess').onclick=()=>staffAction(u.active?'block':'enable',u)
  $('#requestReset').hidden=!u.active;$('#requestReset').onclick=()=>staffAction('reset',u)
  }
@@ -115,7 +127,7 @@ async function updateStaff(fields){
   }
  }
  await refresh()
- if(!result.invite)toast('Equipe atualizada')
+ if(!result.invite)toast(fields.task==='delete'?'Funcionário excluído. Histórico mantido.':fields.task==='block'?'Acesso bloqueado. Em Gerenciar, você pode reativar ou excluir a conta.':'Equipe atualizada')
 }
 let polling=false
 async function sync(){
