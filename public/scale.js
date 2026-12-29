@@ -32,7 +32,6 @@ function searchSupplier(input){
  },200)
 }
 function station(){
- direction=1
  cycle=id()
  $('section').insertAdjacentHTML('beforeend',`<div class="pair station">
  <article><h2>Pesagem</h2>
@@ -43,7 +42,7 @@ function station(){
  <div class="directions"><button type="button" onclick="fields(1)">${ico('ArrowDownLeft')} Entrada</button><button type="button" onclick="fields(-1)">${ico('ArrowUpRight')} Saída</button></div>
  <label>Produto<select id="prod" onchange="updateScale()">${S.products.map(p=>`<option value="${p.id}">${name(p)}</option>`).join('')}</select></label>
  <div id="fields"></div><p id="warn" role="status"></p><button class="primary wide" id="save"></button></form></article></div>`)
- fields(1)
+ fields(admin()?1:-1)
  $('#movement').onsubmit=save
 }
 function fields(sign){
