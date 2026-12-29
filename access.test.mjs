@@ -5,6 +5,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {readFileSync,readdirSync} from 'node:fs'
 import {handle} from './lib/service.mjs'
 import {balance} from './lib/core.mjs'
+const unified='Vendedor / Estoque'
 const admin='owner@example.invalid',pwd=crypto.randomUUID(),uuid=()=>crypto.randomUUID()
 function database(){
  // Emula a conta proprietária já existente da versão privada, sem mecanismo de cadastro público.
@@ -35,7 +36,7 @@ async function init(){
  await owner('login',{password:pwd})
  return {db,owner,async add(role){
  const email=role.toLowerCase()+'@example.invalid',user=client(db,email)
- const {invite}=await owner('staff',{task:'create',email,role,name:role})
+ const {invite}=await owner('staff',{task:'create',email,role:unified,name:role})
  await user('setup',{password:pwd,invite})
  return user
  }}
@@ -58,29 +59,28 @@ test('perfis e revogação em duas sessões, redefinição e auditoria',async()=
  const first=await add('Estoque'),email='Estoque@example.invalid'.toLowerCase(),second=client(db,email)
  await second('login',{password:pwd})
  await first('staff',{task:'create'},403)
- await owner('staff',{email,task:'role',role:'Vendedor'})
+ await owner('staff',{email,task:'role',role:unified})
  await first('read',{},401);await second('read',{},401)
  await first('login',{password:pwd})
- await first('write',{command:{}},403)
- await owner('staff',{email,task:'block',role:'Vendedor'})
+ await first('write',{command:{kind:'products',id:uuid()}},403)
+ await owner('staff',{email,task:'block',role:unified})
  await first('read',{},401)
- await owner('staff',{email,task:'enable',role:'Vendedor'})
+ await owner('staff',{email,task:'enable',role:unified})
  await first('read',{},401)
- const replacement=await owner('staff',{email,task:'reset',role:'Vendedor'})
+ const replacement=await owner('staff',{email,task:'reset',role:unified})
  a.equal((await first('begin')).logged,false)
  await first('setup',{password:pwd+'1',invite:replacement.invite})
  a.ok((await owner('read')).audit.some(x=>x.action==='Bloqueou'))
 })
 test('estoque compartilhado, dados filtrados, duplicidade e concorrência',async()=>{
  const {owner,add}=await init()
- const op=await add('Estoque'),seller=await add('Vendedor'),fin=await add('Financeiro')
+ const op=await add('Estoque'),seller=await add('Vendedor')
  const p=uuid(),f=uuid(),product={id:p,kind:'products',name:'Muçarela',category:'Queijo',variant:'',min:0,price:4000}
  await op('write',{command:product},403)
  await owner('write',{command:product})
  await owner('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'1234',city:'Cidade'}})
  const weight=gross=>[{gross,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]
  const cmd={id:uuid(),sign:1,reason:'Compra',p,f,batch:weight(120000),cost:2500,note:'',operator:'Falso'}
- await fin('write',{command:cmd},403)
  await op('write',{command:cmd},403)
  delete cmd.cost
  await op('write',{command:cmd});await op('write',{command:cmd},409)
@@ -93,19 +93,19 @@ test('estoque compartilhado, dados filtrados, duplicidade e concorrência',async
  await owner('write',{command:cost})
  await owner('write',{command:{...cost,id:uuid()}},409)
  a.equal((await owner('read')).data.lots[0].cost,2500)
- a.equal((await fin('read')).data.lots[0].cost,undefined)
- a.equal((await seller('read')).data.suppliers[0].name,'—')
+ a.equal((await seller('read')).data.lots[0].cost,undefined)
+ a.equal((await seller('read')).data.suppliers[0].name,'Fazenda')
  const out=()=>({id:uuid(),sign:-1,l,reason:'Venda',batch:weight(80000),note:''})
  await op('write',{command:{...out(),reason:'Avaria'}},403)
  const results=await Promise.allSettled([owner('write',{command:out()}),op('write',{command:out()})])
  a.equal(results.filter(x=>x.status==='fulfilled').length,1)
- a.equal(balance((await fin('read')).data,l),40000)
+ a.equal(balance((await seller('read')).data,l),40000)
  await op('write',{command:out()},409)
 })
 test('login próprio, senha de nove caracteres e recuperação de uso único',async()=>{
  const {db,owner:boss}=await init()
  const email='example@example.invalid',owner=client(db,email),another=client(db,email)
- const {invite}=await boss('staff',{task:'create',email,name:'Teste',role:'Estoque'})
+ const {invite}=await boss('staff',{task:'create',email,name:'Teste',role:unified})
  await owner('begin')
  const username='Meu.Login',password=uuid().slice(0,9)
  await owner('setup',{invite,username,password:password.slice(0,8)},400)
@@ -128,7 +128,7 @@ test('login próprio, senha de nove caracteres e recuperação de uso único',as
 })
 test('convites exclusivos, temporários e de uso único, sem criação de proprietário',async()=>{
  const {owner,db}=await init(),email='teste@example.invalid',user=client(db,email)
- const fields={task:'create',email,role:'Estoque',name:'Teste'}
+ const fields={task:'create',email,role:unified,name:'Teste'}
  await owner('staff',{...fields,role:'Administrador'},403)
  const original=await owner('staff',fields)
  const setup=invite=>({password:pwd,invite})
@@ -138,7 +138,7 @@ test('convites exclusivos, temporários e de uso único, sem criação de propri
  await user('setup',setup(original.invite),403)
  await user('setup',setup(fresh.invite))
  await user('setup',setup(fresh.invite),403)
- a.equal((await user('read')).me.role,'Estoque')
+ a.equal((await user('read')).me.role,unified)
  a.equal(JSON.stringify(await owner('read')).includes(fresh.invite),false)
  await owner('staff',{...fields,task:'reset'})
  await user('read',{},401)
@@ -146,10 +146,10 @@ test('convites exclusivos, temporários e de uso único, sem criação de propri
 })
 test('login exclusivo por conta e recuperação bloqueada após suspensão',async()=>{
  const {db,owner}=await init(),email='novo@example.invalid',user=client(db,email)
- const {invite}=await owner('staff',{task:'create',email,role:'Estoque',name:'Teste'})
+ const {invite}=await owner('staff',{task:'create',email,role:unified,name:'Teste'})
  await user('setup',{username:'OWNER',password:pwd,invite},409)
  const {code}=await user('setup',{password:pwd,invite})
- await owner('staff',{task:'block',email,role:'Estoque'})
+ await owner('staff',{task:'block',email,role:unified})
  await user('recover',{code,password:uuid()},400)
 })
 
@@ -204,7 +204,7 @@ for(const mode of ['cookies','blocked','memory','probe']){
 }
 test('primeiro acesso sem cookies e revogação após recuperação',async()=>{
  const {db,owner}=await init(),app=browserClient(db,'blocked').reload()
- const {invite}=await owner('staff',{task:'create',email:'op@example.invalid',role:'Estoque',name:'Teste'})
+ const {invite}=await owner('staff',{task:'create',email:'op@example.invalid',role:unified,name:'Teste'})
  await app.api('begin')
  const {code}=await app.api('setup',{username:'teste',password:pwd,invite})
  a.ok((await app.transaction()).events)
@@ -214,13 +214,13 @@ test('primeiro acesso sem cookies e revogação após recuperação',async()=>{
 test('duas ativações simultâneas só criam uma sessão e o perfil é o autorizado',async()=>{
  const {db,owner}=await init()
  const email='ativacao@example.invalid'
- const {invite}=await owner('staff',{task:'create',name:'Teste',role:'Vendedor',email})
+ const {invite}=await owner('staff',{task:'create',name:'Teste',role:unified,email})
  const accounts=[client(db,email),client(db,email)]
  const results=await Promise.allSettled(accounts.map((request,i)=>request('setup',{invite,username:'teste'+i,password:uuid(),role:'Administrador'})))
  a.equal(results.filter(r=>r.status==='fulfilled').length,1)
  a.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE email=?').bind(email).first().n,1)
  const winner=accounts[results.findIndex(r=>r.status==='fulfilled')]
- a.equal((await winner('read')).me.role,'Vendedor')
+ a.equal((await winner('read')).me.role,unified)
  await winner('staff',{task:'create'},403)
 })
 test('sessões antigas, ausentes e expiradas não liberam os dados',async()=>{
@@ -258,7 +258,7 @@ test('segundo administrador, custos e saída automática em dois lotes',async()=
  await second('read',{},401)
 })
 test('fiado e baixa atômicos, recebimentos parciais, quitação e privacidade',async()=>{
- const {owner,add}=await init(),op=await add('Estoque'),fin=await add('Financeiro'),seller=await add('Vendedor')
+ const {owner,add}=await init(),op=await add('Estoque'),seller=await add('Vendedor')
  const p=uuid(),f=uuid()
  const write=(command,status=200)=>owner('write',{command},status)
  await write({id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:0})
@@ -276,7 +276,7 @@ test('fiado e baixa atômicos, recebimentos parciais, quitação e privacidade',
  await op('write',{command:sale})
  await write(sale,409)
  const payment={id:uuid(),kind:'payments',amount:3999,expected:8999,sale:sale.id}
- await op('write',{command:payment},403)
+ await op('write',{command:payment},400)
  await write({...payment,amount:9000},400)
  await write({...payment,amount:-1},400)
  const results=await Promise.allSettled([write(payment),write({...payment,id:uuid()})])
@@ -289,7 +289,7 @@ test('fiado e baixa atômicos, recebimentos parciais, quitação e privacidade',
  a.deepEqual(s.events[1].credit,credit)
  a.deepEqual(s.payments.map(r=>r.amount),[3999,5000])
  a.equal(balance(s),3000)
- for(const user of [op,fin,seller]){
+ for(const user of [op,seller]){
   const {data}=await user('read')
   a.equal(data.payments,undefined)
   a.ok(!JSON.stringify(data).includes(credit.customer))
@@ -297,7 +297,7 @@ test('fiado e baixa atômicos, recebimentos parciais, quitação e privacidade',
 })
 test('excluir exige bloqueio atual e confirmação, preserva estoque e permite novo convite',async()=>{
  const {db,owner,add}=await init()
- const op=await add('Estoque'),email='estoque@example.invalid',role='Estoque'
+ const op=await add('Estoque'),email='estoque@example.invalid',role=unified
  const p=uuid(),f=uuid()
  await owner('write',{command:{id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:0}})
  await owner('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'',city:'Cidade'}})
@@ -327,7 +327,7 @@ test('excluir exige bloqueio atual e confirmação, preserva estoque e permite n
  a.equal(db.prepare('SELECT * FROM sessions WHERE email=?').bind(email).first(),null)
  a.equal(db.prepare('SELECT * FROM staff WHERE email=?').bind(email).first(),null)
  a.deepEqual(db.prepare('PRAGMA foreign_key_check').bind().all().results,[])
- await add(role)
+ await add('Estoque')
  await op('read',{},401)
  await edit('block')
  await owner('staff',stale,409)
@@ -342,12 +342,51 @@ test('proprietário protegido e administrador secundário sem poder de excluir o
   return user
  }
  const second=await create('segundo')
- await create('terceiro')
+ await owner('staff',{task:'create',email:'terceiro@example.invalid',role:'Administrador',name:'Terceiro',confirmAdmin:true},409)
+ // Simula um terceiro administrador legado para testar a proteção.
+ db.prepare('INSERT INTO staff(email,uid,name,role) VALUES(?,?,?,?)').bind('terceiro@example.invalid',uuid(),'Terceiro','Administrador').run()
  const email='terceiro@example.invalid'
  await owner('staff',{task:'block',email,role:'Administrador'})
  const {uid,version}=(await owner('read')).staff.find(u=>u.email===email)
- const remove={task:'delete',uid,version,email,confirmDelete:true,role:'Estoque'}
+ const remove={task:'delete',uid,version,email,confirmDelete:true,role:unified}
  await second('staff',{...remove,email:admin},400)
  await second('staff',remove,409)
  await owner('staff',remove)
+})
+test('perfil unificado, limites administrativos e contas antigas',async()=>{
+ const {db,owner,add}=await init()
+ const op=await add('Estoque'),email='estoque@example.invalid'
+ for(const role of ['Estoque','Vendedor','Financeiro']){
+  await owner('staff',{task:'create',role,name:'Teste',email:'teste@example.invalid'},403)
+  db.prepare('UPDATE staff SET role=? WHERE email=?').bind(role,email).run()
+  if(role==='Financeiro')await op('read',{},403)
+  else a.equal((await op('read')).me.role,unified)
+ }
+ await owner('staff',{task:'role',role:unified,email})
+ await owner('staff',{task:'create',name:'Segundo',email:'segundo@example.invalid',role:'Administrador',confirmAdmin:true})
+ await owner('staff',{task:'role',email,role:'Administrador',confirmAdmin:true},409)
+})
+test('funcionário cadastra fornecedor e recebe por código sem consultar dívidas ou movimentações',async()=>{
+ const {owner,add}=await init(),op=await add('Estoque'),p=uuid(),f=uuid()
+ await owner('write',{command:{id:p,kind:'products',name:'Queijo',category:'Queijo',variant:'',min:0,price:4999}})
+ await op('write',{command:{id:f,kind:'suppliers',name:'Fazenda',phone:'1234',city:'Cidade'}})
+ const move=sign=>({id:uuid(),sign,p,f,batch:[{gross:200,tare:0,mode:'Manual',cycle:uuid(),status:'Estável'}]})
+ const entry=await op('write',{command:{...move(1),batch:[{...move(1).batch[0],gross:500}]}})
+ a.equal(entry.entryLot,entry.data.lots[0].id)
+ const sale={...move(-1),reason:'Venda',credit:{customer:'Cliente privado',amount:9000,date:'2026-01-01'}}
+ const {receiptCode:code,seq}=await op('write',{command:sale})
+ a.match(code,/^[A-F0-9]{12}$/)
+ a.equal((await owner('read')).data.events.at(-1).receiptCode,code)
+ const payment={kind:'payments',id:uuid(),code,seq,amount:2000}
+ await op('write',{command:{...payment,amount:9100}},409)
+ await op('write',{command:payment})
+ await op('write',{command:{...payment,id:uuid()}},409)
+ const view=await op('read')
+ a.equal(balance(view.data),300)
+ a.deepEqual(Object.keys(view.data.events[0]).sort(),['g','l','sign'])
+ for(const privateValue of [code,sale.id,sale.credit.customer,'operator','payments','price','phone','cost','audit','batch'])a.ok(!JSON.stringify(view).includes(privateValue))
+ await op('write',{command:{...payment,id:uuid(),seq:view.seq,amount:7000}})
+ const adminData=(await owner('read')).data
+ a.deepEqual(adminData.payments.map(r=>r.amount),[2000,7000])
+ a.equal(balance(adminData),300)
 })

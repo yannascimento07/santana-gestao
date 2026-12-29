@@ -31,6 +31,7 @@ function showCredits(){
    const c=e.credit
    return `<div class="sale"><div><b>${esc(c.customer)}</b>
    <small>${shortDate(c.date)} · ${name(product(lot(e)))} · ${kg(e.g)}</small>
+   <small>Código · ${esc(e.receiptCode)}</small>
    <small>Venda de ${money(c.amount)}${c.due?' · Venc. '+shortDate(c.due):''}</small></div>
    <div><span class="tag" data-state="${!remaining?'paid':late?'late':'open'}">${remaining?late?'Em atraso':'Em aberto':'Quitada'}</span><b>${money(remaining)}</b></div>
    <button class="${remaining?'primary':'border'}" onclick="receipt('${e.id}')">${remaining?'Receber':'Histórico'}</button></div>`
@@ -59,5 +60,25 @@ function receipt(key){
   modal.close()
   render()
   toast(amount===remaining?'Venda quitada.':'Restam '+money(remaining-amount)+' a receber.')
+ })
+}
+
+function recordPayment(){
+ if(me.role!==staffRole)return
+ $('aside').classList.remove('open')
+ popup('Registrar recebimento',`<p>Use o código entregue na venda. Se o cliente não tiver o código, peça ao administrador.</p>
+ <form><label>Código da venda<input required name="code" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="12 letras e números"></label>
+ <label>Valor recebido agora (R$)<input required name="paid" type="number" inputmode="decimal" min="0.01" max="100000000" step="0.01"></label>
+ <div class="err" role="alert"></div><button class="primary wide">Registrar recebimento</button></form>`)
+ const paymentId=id()
+ submitForm(modal.querySelector('form'),async fields=>{
+  const code=fields.code.replace(/[\s-]/g,'').toUpperCase(),amount=Math.round(Number(fields.paid)*100)
+  if(!/^[0-9A-F]{12}$/.test(code))throw Error('Confira os 12 caracteres do código.')
+  if(!confirm(`Confirmar recebimento de ${money(amount)} para a venda ${code}?`))return
+  S=await transaction({kind:'payments',id:paymentId,code,amount,seq})
+  modal.close()
+  if(page===1&&$('#gross'))updateScale()
+  else render()
+  toast('Recebimento registrado.')
  })
 }

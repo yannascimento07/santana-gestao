@@ -76,11 +76,11 @@ function account(){
  popup('Minha conta',`<p>${esc(me.username)} • ${me.role}</p><div class="notice">Ao mudar sua senha, todas as sessões do Santana Gestão serão encerradas.</div><form>${passFields('password')}</form><button class="border wide" onclick="logout()">Sair da conta</button>`)
  submitForm(modal.querySelector('form'),async({password,current})=>{const result=await api('password',{password,current});showCode(result.code,true)})
 }
-const roles=['Estoque','Vendedor','Financeiro']
-const options=role=>(me.primary?[...roles,'Administrador']:roles).map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')
+const roles=[staffRole]
+const options=role=>(me.primary&&(role==='Administrador'||staff.filter(u=>u.role==='Administrador').length<2)?[...roles,'Administrador']:roles).map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')
 function team(){
  return `<div class="team"><div class="notice">Cadastre o funcionário, escolha o perfil e copie o convite. Envie o link em particular. Ele vale por 24 horas e só pode ser usado uma vez. A pessoa cria o próprio login e senha.</div>${table('Equipe',['Nome','Perfil','Acesso','Gerenciar'],staff.map((u,i)=>[`<b>${esc(u.name)}</b><small>${esc(u.email)}</small>`,u.role,`<span class="tag ${u.active?'in':'out'}">${u.active?(u.ready?'Ativo':'Aguardando senha'):'Bloqueado'}</span>`,u.owner?'Proprietário':u.role==='Administrador'&&!me.primary?'Administrador':`<button class="border" onclick="editUser(${i})">Gerenciar</button>`]))}
- <article><h2>O que cada perfil pode fazer</h2><p><b>Estoque</b> • Consulta lotes e registra entradas e saídas sem acesso aos custos.</p><p><b>Vendedor</b> • Consulta saldos por lote, sem custos, fornecedores ou histórico. A divisão por veículo virá com as rotas.</p><p><b>Financeiro</b> • Consulta estoque, fornecedores e movimentações. Sem alterações.</p><p><b>Administrador</b> • Gerencia a equipe, o catálogo, os custos e as movimentações. Só o proprietário pode conceder esse perfil.</p></article>
+ <article><h2>O que cada perfil pode fazer</h2><p><b>Vendedor / Estoque</b> • Consulta saldos, pesa, registra entradas, saídas e fiados, cadastra fornecedores e lança recebimentos por código. Sem acesso a custos, dívidas e histórico.</p><p><b>Administrador</b> • Acesso completo, incluindo financeiro, fiados, histórico e equipe. Somente o proprietário pode conceder a segunda vaga.</p></article>
  ${table('Últimos 50 registros de acesso e gestão',['Quando','Responsável','Ação','Conta'],audit.map(a=>[date(a.stamp),esc(a.actor),esc(a.action),esc(a.target)]))}</div>`
 }
 function editUser(i){

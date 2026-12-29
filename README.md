@@ -1,4 +1,4 @@
-# Santana Gestão 0.8 • Vendas fiadas
+# Santana Gestão • Perfis e recebimentos
 
 Sistema de teste para uma distribuidora de laticínios. A página de entrada é pública. As consultas e alterações de dados exigem login e senha do Santana Gestão. Não é preciso ter conta ChatGPT. Use dados fictícios no estoque durante os testes.
 
@@ -13,9 +13,9 @@ Sistema de teste para uma distribuidora de laticínios. A página de entrada é 
 | Perfil | Acesso |
 | --- | --- |
 | Administrador | Custos, catálogo, fornecedores, equipe, auditoria e movimentações |
-| Estoque | Consulta operacional, entradas e saídas. Sem consulta de custos, preços ou telefone |
-| Vendedor | Consulta saldos por lote sem origem, custos ou histórico. A separação por veículo permanece pendente |
-| Financeiro | Consulta painel, catálogo e movimentações, sem edição |
+| Vendedor / Estoque | Pesagem, entradas, saídas, saldos, consulta de produtos, cadastro de fornecedores, venda fiada e recebimento por código |
+
+Há duas vagas de administrador, incluindo o proprietário. Apenas o proprietário concede a segunda. Contas antigas de Estoque ou Vendedor passam a usar o perfil único, sem mudança de senha ou desbloqueio. O perfil Financeiro foi desativado. Histórico de movimentações, custos, preços cadastrados, dívidas e pagamentos anteriores são exclusivos da administração.
 
 Em **Esqueci minha senha**, use o login e o código de recuperação. Guarde o novo código. O anterior perde a validade. Sem senha e sem código, solicite outro convite ao administrador. Para o proprietário, a recuperação sem código requer assistência.
 
@@ -39,16 +39,20 @@ Digite o peso bruto em kg. A tara é sempre zero. Use múltiplos de 100 g até 3
 
 Escolha **Entrada** ou **Saída**, o produto e o fornecedor. Na saída, o sistema desconta dos lotes dessa combinação por validade mais próxima e depois por ordem de entrada. Lotes sem validade ficam por último. Consulte a divisão em **Movimentações → Detalhes**.
 
-Apenas administradores consultam e informam custos. Quando o perfil Estoque registra uma entrada, o administrador completa o valor em **Estoque → Informar custo**. O painel indica a pendência enquanto houver saldo sem custo. Só o proprietário pode convidar outro administrador ou mudar o acesso dele.
+Apenas administradores consultam e informam custos. Quando o perfil Vendedor / Estoque registra uma entrada, o administrador completa o valor em **Estoque → Informar custo**. O painel indica a pendência enquanto houver saldo sem custo. Só o proprietário pode convidar outro administrador ou mudar o acesso dele.
 
 ## Vendas fiadas
 
 Em **Estação de pesagem → Saída**, marque **Fiado**. Digite o nome do cliente, o valor total que falta receber por essa saída e a data da venda. O vencimento é opcional. A confirmação registra a dívida e desconta o estoque juntos. Para uma compra com vários produtos, informe em cada saída apenas o valor correspondente àquele produto.
 
-Quem registra a saída pode informar o fiado. Somente administradores consultam a lista de clientes e registram pagamentos. Em **Fiados**, procure pelo nome, clique em **Receber** e informe quanto recebeu agora. O sistema mantém o saldo restante e guarda a data, a hora e o responsável pelo recebimento. Quando o saldo chegar a zero, consulte o histórico no filtro **Quitadas**. O recebimento não altera o estoque.
+Quem registra a saída pode informar o fiado. Somente administradores consultam a lista de dívidas e o histórico de pagamentos. Como administrador, em **Fiados**, procure pelo nome, clique em **Receber** e informe quanto recebeu agora. O sistema mantém o saldo restante e guarda a data, a hora e o responsável pelo recebimento. Quando o saldo chegar a zero, consulte o histórico no filtro **Quitadas**. O recebimento não altera o estoque.
 
 ## Excluir um funcionário
 
 Em **Funcionários → Gerenciar**, escolha **Bloquear acesso**. Abra **Gerenciar** novamente e selecione **Excluir funcionário**. Confira o nome e o e-mail antes de confirmar. Se o afastamento for temporário, mantenha a conta bloqueada para poder reativá-la.
 
 A exclusão remove a conta e as sessões. O histórico de operações, os nomes nos lançamentos e o registro de auditoria permanecem. Um novo cadastro com o mesmo e-mail exige outro convite. Só o proprietário pode excluir outro administrador. A conta proprietária é protegida.
+
+## Recebimento pelo funcionário
+
+Ao confirmar o fiado, anote o código de 12 caracteres e entregue ao cliente. O administrador também encontra o código em **Fiados**. Para lançar um pagamento parcial ou total, abra **Registrar recebimento**, informe o código e o valor recebido agora e confirme. O funcionário não vê a dívida nem o saldo. Se faltar o código ou houver dúvida sobre o lançamento, peça ao administrador para conferir antes de repetir.

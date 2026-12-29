@@ -19,14 +19,15 @@ function go(n){
  batch=[];page=n;render();window.scrollTo(0,0)
 }
 function render(){
- $('aside').innerHTML=`<div class="brand"><img src="/santana-leite.webp" alt="Laticínios Santana"><button class="mobile" aria-label="Fechar menu" onclick="$('aside').classList.remove('open')">${ico('X')}</button></div>${pages.map((p,i)=>!allowed(i)?"":[i===0?'<label>OPERAÇÃO</label>':i===7?'<label>RECEBIMENTOS</label>':i===4?'<label>CADASTROS</label>':'',`<button class="${i===page?'on':''}" onclick="go(${i})">${ico(symbols[i])}${p}</button>`].join('')).join('')}<div class="foot"><div class="row">${ico('HardDrive')}<div>Banco compartilhado<small id="sync">Sincronização ativa</small></div></div><button onclick="account()">${esc(me.name)} · ${me.role}</button><button onclick="logout()">Sair da conta</button></div>`
+ if(!allowed(page))page=2
+ $('aside').innerHTML=`<div class="brand"><img src="/santana-leite.webp" alt="Laticínios Santana"><button class="mobile" aria-label="Fechar menu" onclick="$('aside').classList.remove('open')">${ico('X')}</button></div>${pages.map((p,i)=>!allowed(i)?"":[i===0?'<label>OPERAÇÃO</label>':i===7?'<label>RECEBIMENTOS</label>':i===4?'<label>CADASTROS</label>':'',`<button class="${i===page?'on':''}" onclick="go(${i})">${ico(symbols[i])}${p}</button>`].join('')).join('')}${me.role===staffRole?`<button onclick="recordPayment()">${ico('Receipt')} Registrar recebimento</button>`:''}<div class="foot"><div class="row">${ico('HardDrive')}<div>Banco compartilhado<small id="sync">Sincronização ativa</small></div></div><button onclick="account()">${esc(me.name)} · ${me.role}</button><button onclick="logout()">Sair da conta</button></div>`
  $('header').innerHTML=`<div class="row"><button class="mobile" aria-label="Menu" onclick="$('aside').classList.add('open')">${ico('Menu')}</button><span class="mobile miniLogo"><img src="/santana-leite.webp" alt="Laticínios Santana"></span><b>Santana Gestão</b><small class="desktop">Itabaiana, SE</small></div><div class="row"><span class="demo">Teste</span><button class="avatar" onclick="account()" title="Minha conta" aria-label="Minha conta">${esc(me.name.slice(0,2).toUpperCase())}</button></div>`
  let subtitles=['Acompanhe o estoque e as movimentações da câmara fria.','Use apenas dados fictícios. Nenhum equipamento físico conectado.','Saldos por fornecedor e lote na câmara fria.','Consulte os registros e clique em Detalhes para ver cada pesagem.','Produtos e variações do catálogo.','Origem das mercadorias e volume recebido.','Gerencie acessos e consulte a atividade da equipe.','Acompanhe as vendas a prazo e registre os pagamentos.']
- $('section').innerHTML=`<div class="title"><div><h1>${pages[page]}</h1><p>${subtitles[page]}</p></div>${page===1||page===7||(!admin()&&(page>=4||!canWeigh()))?'':`<button class="primary" onclick="${page===6?'editUser()':page>=4?'register()':'go(1)'}">${ico('Plus')}${page===6?'Novo funcionário':page===4?'Novo produto':page===5?'Novo fornecedor':'Nova pesagem'}</button>`}</div>`
+ $('section').innerHTML=`<div class="title"><div><h1>${pages[page]}</h1><p>${subtitles[page]}</p></div>${page===1||page===7||(!admin()&&page===4)?'':`<button class="primary" onclick="${page===6?'editUser()':page>=4?'register()':'go(1)'}">${ico('Plus')}${page===6?'Novo funcionário':page===4?'Novo produto':page===5?'Novo fornecedor':'Nova pesagem'}</button>`}</div>`
  if(page===7&&admin()){showCredits();return}
  if(page===6){$('section').insertAdjacentHTML('beforeend',team());return}
  if(page===1&&(!S.products.length||!S.suppliers.length)){
- $('section').insertAdjacentHTML('beforeend','<article><h2>Antes da primeira pesagem</h2><p>O administrador precisa cadastrar pelo menos um produto e um fornecedor.</p></article>');return
+ $('section').insertAdjacentHTML('beforeend','<article><h2>Antes da primeira pesagem</h2><p>É preciso ter um produto e um fornecedor. O administrador cadastra produtos. Você pode cadastrar fornecedores no menu Fornecedores.</p></article>');return
  }
  if(page===1)return station()
  $('section').insertAdjacentHTML('beforeend',page===0?((admin()&&(!S.products.length||!S.suppliers.length))?'<article style="margin-bottom:20px"><h2>Prepare seu estoque de teste</h2><p>O banco compartilhado começa vazio. Cadastre um produto e um fornecedor fictícios antes de pesar.</p><div class="actions"><button class="link" onclick="go(4)">1. Produtos</button><button class="link" onclick="go(5)">2. Fornecedores</button><button class="link" onclick="go(6)">3. Funcionários</button></div></article>':'')+dashboard():page===3?historyTable():catalog())
@@ -65,10 +66,11 @@ function detail(key){
 function sortedLots(){return S.lots.slice().sort((a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999')||a.date-b.date)}
 function catalog(){
  if(page===2)return table('Lotes • '+kg(balance(S)),['Lote','Produto','Fornecedor','Saldo',...(admin()?['Custo/kg']:[]),'Entrada','Validade'],sortedLots().map(l=>[l.id,name(product(l)),esc(supplier(l).name),'<b>'+kg(balance(S,l.id))+'</b>',...(admin()?[l.cost==null?`<button class="link" onclick="setCost('${l.id}')">Informar custo</button>`:money(l.cost)]:[]),date(l.date,{dateStyle:'short'}),l.expiry?l.expiry.split('-').reverse().join('/'):'Não informada']))
- if(page===4)return table('Catálogo',['Produto','Categoria','Preço/kg','Estoque mínimo','Saldo'],S.products.map(p=>{
+ if(page===4)return table('Catálogo',['Produto','Categoria',...(admin()?['Preço/kg']:[]),'Estoque mínimo','Saldo'],S.products.map(p=>{
  let g=sum(S.lots,l=>l.p===p.id?balance(S,l.id):0)
- return [name(p),esc(p.category),p.price?money(p.price):'—',kg(p.min),kg(g)+(g<p.min?' • Abaixo do mínimo':'')]
+ return [name(p),esc(p.category),...(admin()?[p.price?money(p.price):'—']:[]),kg(p.min),kg(g)+(g<p.min?' • Abaixo do mínimo':'')]
  }))
+ if(!admin())return table('Fornecedores cadastrados',['Nome','Cidade','Saldo atual'],S.suppliers.map(f=>[esc(f.name),esc(f.city),kg(sum(S.lots,l=>l.f===f.id?balance(S,l.id):0))]))
  return table('Fornecedores cadastrados',['Nome','Cidade','Telefone','Total recebido','Saldo atual'],S.suppliers.map(f=>[esc(f.name),esc(f.city),esc(f.phone||'—'),kg(sum(S.events,e=>e.sign===1&&lot(e).f===f.id?e.g:0)),kg(sum(S.lots,l=>l.f===f.id?balance(S,l.id):0))]))
 }
 const field=(label,key,required=true,type='text',other='')=>`<label>${label}<input name="${key}" id="${key}" type="${type}" maxlength="65" ${required?'required':''} ${other}></label>`
