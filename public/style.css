@@ -112,7 +112,18 @@ aside .on{background:linear-gradient(110deg,#1544cd,#105bf5);box-shadow:inset 3p
 .totals article{color:#516081}
 .totals article:first-child{background:linear-gradient(125deg,#04094e,#103aab);color:white}
 .totals strong{display:block;font-size:clamp(22px,3vw,34px);margin:8px 0;overflow-wrap:anywhere}
-.credits select{width:auto;margin:0}
+.credits [data-state="open"]{--ink:#814700;--tint:#fff2c4;--dot:#d99000}
+.credits [data-state="late"]{--ink:#a71926;--tint:#ffe4e6;--dot:#df273b}
+.credits [data-state="paid"]{--ink:#05603c;--tint:#dcf8e7;--dot:#0b9753}
+.credits [data-state="all"]{--ink:#123baf;--tint:#e3edff;--dot:#2356da}
+.creditFilters{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.credits [data-state]{color:var(--ink);background:var(--tint);gap:7px}
+.credits [data-state]::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--dot)}
+.creditFilters button{padding:12px 6px;border-radius:10px;justify-content:center;font-weight:650}
+.creditFilters button[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor}
+.creditFilters button:hover{outline:1px solid var(--ink)}
+.creditFilters button:focus-visible{outline:3px solid #142c69;outline-offset:2px}
+@media(max-width:720px){.creditFilters{grid-template-columns:repeat(2,1fr);gap:8px}}
 .credits .line{flex-wrap:wrap;gap:10px;margin-bottom:14px}
 .sale{display:grid;align-items:center;grid-template-columns:1fr auto 130px;gap:20px;border-top:1px solid #e3eaf6;padding:18px 0;overflow-wrap:anywhere}
 .sale b{display:block;margin:6px 0;font-size:16px}

@@ -5,6 +5,7 @@ function creditSummary(e){
  const late=remaining>0&&e.credit.due&&e.credit.due<day(Date.now())
  return {e,receipts,remaining,late}
 }
+let creditFilter='open'
 function showCredits(){
  const sales=S.events.filter(e=>e.credit).map(creditSummary).reverse()
  const open=sales.filter(s=>s.remaining)
@@ -12,23 +13,34 @@ function showCredits(){
  $('section').insertAdjacentHTML('beforeend',`
  <div class="pair totals"><article><span>Falta receber</span><strong>${money(sum(open,s=>s.remaining))}</strong>${open.length} em aberto</article>
  <article><span>Em atraso</span><strong>${money(sum(late,s=>s.remaining))}</strong>${late.length} com vencimento passado</article></div>
- <article class="credits"><div class="line"><h2>Vendas fiadas</h2><select aria-label="Situação" id="situation"><option>Em aberto</option><option>Em atraso</option><option>Quitadas</option><option>Todas</option></select></div>
+ <article class="credits"><div class="line"><h2>Vendas fiadas</h2></div>
+ <div class="creditFilters" role="group" aria-label="Situação">
+ <button data-state="open">Em aberto</button>
+ <button data-state="late">Em atraso</button>
+ <button data-state="paid">Quitadas</button>
+ <button data-state="all">Todas</button></div>
  <input type="search" placeholder="Buscar cliente" aria-label="Buscar cliente">
  <div id="sales"></div></article>`)
- const search=$('.credits input'),status=$('#situation')
+ const search=$('.credits input'),filters=document.querySelectorAll('.creditFilters button')
  function list(){
   const query=search.value.trim().toLowerCase()
-  const shown=sales.filter(s=>[s.remaining,s.late,!s.remaining,true][status.selectedIndex]&&s.e.credit.customer.toLowerCase().includes(query))
+  filters.forEach(button=>button.setAttribute('aria-pressed',button.dataset.state===creditFilter))
+  const group={open,late,paid:sales.filter(s=>!s.remaining),all:sales}[creditFilter]
+  const shown=group.filter(s=>s.e.credit.customer.toLowerCase().includes(query))
   $('#sales').innerHTML=shown.map(({e,remaining,late})=>{
    const c=e.credit
    return `<div class="sale"><div><b>${esc(c.customer)}</b>
    <small>${shortDate(c.date)} · ${name(product(lot(e)))} · ${kg(e.g)}</small>
    <small>Venda de ${money(c.amount)}${c.due?' · Venc. '+shortDate(c.due):''}</small></div>
-   <div><span class="tag ${late?'out':'in'}">${remaining?late?'Em atraso':'Em aberto':'Quitada'}</span><b>${money(remaining)}</b></div>
+   <div><span class="tag" data-state="${!remaining?'paid':late?'late':'open'}">${remaining?late?'Em atraso':'Em aberto':'Quitada'}</span><b>${money(remaining)}</b></div>
    <button class="${remaining?'primary':'border'}" onclick="receipt('${e.id}')">${remaining?'Receber':'Histórico'}</button></div>`
   }).join('')||`<p class="notice">${sales.length?'Nenhuma venda para este filtro.':'Para registrar uma venda, abra Estação de pesagem, escolha Saída e marque Fiado.'}</p>`
  }
- search.oninput=status.onchange=list
+ search.oninput=list
+ filters.forEach(button=>button.onclick=()=>{
+  creditFilter=button.dataset.state
+  list()
+ })
  list()
 }
 function receipt(key){
